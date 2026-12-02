@@ -1,0 +1,8 @@
+.auth-form .auth-secondary {
+  margin-top: 12px;
+  margin-bottom: -10px;
+}
+
+.auth-form .alert {
+  overflow-wrap: anywhere;
+}

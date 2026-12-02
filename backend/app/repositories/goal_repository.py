@@ -1,0 +1,43 @@
+from uuid import UUID
+
+from sqlalchemy.orm import Session
+
+from app.models.goal import Goal
+
+
+class GoalRepository:
+    @staticmethod
+    def create(db: Session, goal: Goal) -> Goal:
+        db.add(goal)
+        db.commit()
+        db.refresh(goal)
+        return goal
+
+    @staticmethod
+    def get_by_id(db: Session, goal_id: UUID) -> Goal | None:
+        return db.query(Goal).filter(Goal.id == goal_id).first()
+
+    @staticmethod
+    def get_user_goals(db: Session, user_id: UUID, skip: int = 0, limit: int = 20):
+        return (
+            db.query(Goal)
+            .filter(Goal.user_id == user_id)
+            .order_by(Goal.created_at.desc())
+            .offset(skip)
+            .limit(limit)
+            .all()
+        )
+
+    @staticmethod
+    def update(db: Session, goal: Goal, update_data: dict) -> Goal:
+        for key, value in update_data.items():
+            if value is not None:
+                setattr(goal, key, value)
+        db.commit()
+        db.refresh(goal)
+        return goal
+
+    @staticmethod
+    def delete(db: Session, goal: Goal) -> None:
+        db.delete(goal)
+        db.commit()

@@ -1,0 +1,254 @@
+import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
+import { api } from "../api/client";
+import { CompanionConversation, CompanionMessage } from "../types";
+import "./Companion.css";
+
+interface SpeechRecognitionResultEvent extends Event {
+  results: ArrayLike<ArrayLike<{ transcript: string }>>;
+}
+
+interface SpeechRecognitionErrorEvent {
+  error: string;
+}
+
+interface SpeechRecognitionInstance {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  onresult: ((event: SpeechRecognitionResultEvent) => void) | null;
+  onerror: ((event: SpeechRecognitionErrorEvent) => void) | null;
+  onend: (() => void) | null;
+  start(): void;
+  stop(): void;
+}
+
+interface SpeechRecognitionConstructor {
+  new(): SpeechRecognitionInstance;
+}
+
+const speechWindow = typeof window === "undefined" ? undefined : window as Window & {
+  SpeechRecognition?: SpeechRecognitionConstructor;
+  webkitSpeechRecognition?: SpeechRecognitionConstructor;
+};
+const SpeechRecognitionAPI = speechWindow?.SpeechRecognition || speechWindow?.webkitSpeechRecognition;
+const errorText = (error: unknown) => error instanceof Error ? error.message : "The request failed. Please try again.";
+
+export function Companion() {
+  const [conversations, setConversations] = useState<CompanionConversation[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [messages, setMessages] = useState<CompanionMessage[]>([]);
+  const [draft, setDraft] = useState("");
+  const [consent, setConsent] = useState(false);
+  const [includeContext, setIncludeContext] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadingMessages, setLoadingMessages] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [error, setError] = useState("");
+  const [saveNotice, setSaveNotice] = useState("");
+  const recognition = useRef<SpeechRecognitionInstance | null>(null);
+  const selectedConversation = conversations.find(item => item.id === selectedId) || null;
+
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      try {
+        const items = await api.listCompanionConversations();
+        if (!active) return;
+        setConversations(items);
+        if (items.length) {
+          setSelectedId(items[0].id);
+          setMessages(await api.listCompanionMessages(items[0].id));
+        }
+      } catch (loadError) {
+        if (active) setError(errorText(loadError));
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    void load();
+    return () => {
+      active = false;
+      recognition.current?.stop();
+    };
+  }, []);
+
+  const openConversation = async (conversationId: string) => {
+    setSelectedId(conversationId);
+    setMessages([]);
+    setDraft("");
+    setConsent(false);
+    setIncludeContext(false);
+    setError("");
+    setLoadingMessages(true);
+    try {
+      setMessages(await api.listCompanionMessages(conversationId));
+    } catch (loadError) {
+      setError(errorText(loadError));
+    } finally {
+      setLoadingMessages(false);
+    }
+  };
+
+  const startConversation = async () => {
+    setError("");
+    try {
+      const conversation = await api.createCompanionConversation();
+      setConversations(current => [conversation, ...current]);
+      setSelectedId(conversation.id);
+      setMessages([]);
+      setDraft("");
+      setConsent(false);
+      setIncludeContext(false);
+    } catch (createError) {
+      setError(errorText(createError));
+    }
+  };
+
+  const deleteConversation = async () => {
+    if (!selectedConversation || !window.confirm("Delete this conversation and all of its messages?")) return;
+    const removedId = selectedConversation.id;
+    try {
+      await api.deleteCompanionConversation(removedId);
+      const remaining = conversations.filter(item => item.id !== removedId);
+      setConversations(remaining);
+      setMessages([]);
+      setSelectedId(null);
+      setDraft("");
+      setError("");
+      if (remaining.length) await openConversation(remaining[0].id);
+    } catch (deleteError) {
+      setError(errorText(deleteError));
+    }
+  };
+
+  const saveToJournal = async () => {
+    if (!selectedConversation || !messages.length) return;
+    if (!window.confirm("Copy this conversation to your private journal?")) return;
+    const content = messages.map(message => `${message.role === "user" ? "You" : "MindTwinn Companion"}:\n${message.content}`).join("\n\n").slice(0, 20000);
+    try {
+      await api.createJournal({
+        title: `Companion: ${selectedConversation.title}`.slice(0, 200),
+        content,
+        tags: ["companion"],
+        is_private: true,
+      });
+      setSaveNotice("Saved as a private journal entry.");
+      setError("");
+    } catch (saveError) {
+      setError(errorText(saveError));
+    }
+  };
+
+  const sendMessage = async (event?: FormEvent) => {
+    event?.preventDefault();
+    const content = draft.trim();
+    if (!selectedId || !content || sending) return;
+    if (!consent) {
+      setError("Please consent to AI processing before sending this message.");
+      return;
+    }
+    setSending(true);
+    setError("");
+    try {
+      const result = await api.sendCompanionMessage(selectedId, {
+        content,
+        consent_to_ai_processing: true,
+        include_wellness_context: includeContext,
+      });
+      setMessages(current => [...current, result.user_message, result.assistant_message]);
+      setConversations(current => current.map(item => item.id === selectedId
+        ? { ...item, title: item.title === "New conversation" ? content.slice(0, 157) + (content.length > 160 ? "..." : "" ) : item.title, updated_at: result.assistant_message.created_at }
+        : item));
+      setDraft("");
+      setConsent(false);
+      setIncludeContext(false);
+    } catch (sendError) {
+      setError(errorText(sendError));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const toggleVoice = () => {
+    if (!SpeechRecognitionAPI) {
+      setError("Speech recognition is not available in this browser. You can type your message instead.");
+      return;
+    }
+    if (listening) {
+      recognition.current?.stop();
+      setListening(false);
+      return;
+    }
+    setError("");
+    try {
+      const instance = new SpeechRecognitionAPI();
+      instance.lang = navigator.language || "en-US";
+      instance.continuous = false;
+      instance.interimResults = false;
+      instance.onresult = event => {
+        const transcript = Array.from(event.results).map(result => result[0]?.transcript || "").join(" ").trim();
+        if (transcript) setDraft(current => current ? `${current} ${transcript}` : transcript);
+      };
+      instance.onerror = event => {
+        setError(event.error === "not-allowed" || event.error === "service-not-allowed"
+          ? "Microphone permission was denied. You can type your message instead."
+          : "Speech recognition stopped. You can review the text or type instead.");
+      };
+      instance.onend = () => setListening(false);
+      recognition.current = instance;
+      instance.start();
+      setListening(true);
+    } catch {
+      setListening(false);
+      setError("Could not start speech recognition. You can type your message instead.");
+    }
+  };
+
+  const handleInputKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      void sendMessage();
+    }
+  };
+
+  return <section className="companion-layout" aria-label="MindTwinn Companion">
+    <div className="companion-sidebar" role="complementary" aria-label="Companion conversations">
+      <div className="companion-sidebar-head"><h2>Conversations</h2><button className="new-conversation" onClick={() => void startConversation()} aria-label="Start a new conversation" title="New conversation">＋</button></div>
+      <div className="conversation-list" aria-label="Previous conversations">
+        {loading && <div className="companion-loading" role="status">Loading conversations…</div>}
+        {!loading && conversations.map(conversation => <button className={`conversation-choice${selectedId === conversation.id ? " selected" : ""}`} key={conversation.id} onClick={() => void openConversation(conversation.id)} aria-current={selectedId === conversation.id ? "page" : undefined}>
+          <strong>{conversation.title}</strong><small>{new Date(conversation.updated_at).toLocaleDateString()}</small>
+        </button>)}
+        {!loading && !conversations.length && <p className="conversation-empty">Your conversations will appear here.</p>}
+      </div>
+    </div>
+
+    <div className="companion-main">
+      {selectedConversation ? <>
+        <header className="companion-header"><div><span className="eyebrow">MINDTWINN COMPANION</span><h2>{selectedConversation.title}</h2></div><div className="companion-header-actions"><button className="save-conversation" onClick={() => void saveToJournal()} disabled={!messages.length}>Save as private journal</button><button className="delete-conversation" onClick={() => void deleteConversation()} aria-label="Delete conversation" title="Delete conversation">⌫</button></div></header>
+          {saveNotice && <div className="save-notice" role="status">{saveNotice}<button onClick={() => setSaveNotice("")} aria-label="Dismiss saved notice">×</button></div>}
+        <div className="companion-messages" role="log" aria-live="polite" aria-label="Conversation messages">
+          {loadingMessages && <div className="companion-loading" role="status">Loading messages…</div>}
+          {!loadingMessages && messages.length === 0 && <div className="companion-welcome"><span className="companion-mark">✳</span><h3>A place to think out loud.</h3><p>Share what is on your mind, at your own pace.</p></div>}
+          {messages.map(message => <article className={`chat-message ${message.role}`} key={message.id}><span>{message.role === "user" ? "You" : "MindTwinn Companion"}{message.context_shared && <small> · selected context shared</small>}</span><p>{message.content}</p></article>)}
+          {sending && <div className="companion-loading" role="status"><span className="loading-dot" /> Companion is thinking…</div>}
+        </div>
+        <form className="companion-composer" onSubmit={event => void sendMessage(event)}>
+          {error && <div className="companion-error" role="alert"><span>{error}</span><button type="button" onClick={() => void sendMessage()} disabled={sending || !draft.trim() || !consent}>Retry</button></div>}
+          <div className="consent-options">
+            <label><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} /><span>I consent to sending this message to the configured AI provider.</span></label>
+            <label><input type="checkbox" checked={includeContext} onChange={event => setIncludeContext(event.target.checked)} /><span>Include a limited selection of my wellness records for context.</span></label>
+          </div>
+          <div className="provider-disclosure">Messages go to your configured AI provider. Selected context includes only recent records; Companion does not add chats to your journal or Twin.</div>
+          <div className="input-row">
+            <button type="button" className={`voice-button${listening ? " listening" : ""}`} onClick={toggleVoice} aria-label={listening ? "Stop voice input" : "Start voice input"} title={SpeechRecognitionAPI ? "Voice input" : "Voice input unavailable in this browser"} disabled={!SpeechRecognitionAPI || sending}>{listening ? "■" : "◉"}</button>
+            <textarea value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={handleInputKeyDown} maxLength={4000} rows={2} aria-label="Write a message" placeholder="Write what is on your mind…" disabled={!selectedId || sending} />
+            <button className="primary send-button" type="submit" disabled={!draft.trim() || !consent || sending} aria-label="Send message" title="Send message">{sending ? "…" : "➤"}</button>
+          </div>
+          <div className="composer-foot"><span>{listening ? "Listening… review and edit the transcript before sending." : SpeechRecognitionAPI ? "Voice recognition depends on browser support and permission." : "Voice recognition is unavailable here; text input is ready."}</span><span>{draft.length}/4000</span></div>
+        </form>
+      </> : <div className="companion-empty-state"><span className="companion-mark">✳</span><h2>Companion</h2><p>Start a private conversation whenever you want to talk something through.</p><button className="primary" onClick={() => void startConversation()}>＋ New conversation</button></div>}
+    </div>
+  </section>;
+}

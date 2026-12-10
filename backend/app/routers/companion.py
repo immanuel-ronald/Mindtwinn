@@ -1,6 +1,7 @@
+from datetime import datetime, timezone
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.auth.dependencies import get_current_user
@@ -9,6 +10,7 @@ from app.models.user import User
 from app.schemas.companion import (
     CompanionConversationCreate,
     CompanionConversationResponse,
+    CompanionMemorySettings,
     CompanionMessageCreate,
     CompanionMessageResponse,
     CompanionSendResponse,
@@ -22,6 +24,30 @@ router = APIRouter(prefix="/companion", tags=["Companion"])
 @router.get("/status")
 def companion_status(current_user: User = Depends(get_current_user)):
     return CompanionService.get_status()
+
+
+@router.get("/memory", response_model=CompanionMemorySettings)
+def get_memory_settings(current_user: User = Depends(get_current_user)):
+    return {"enabled": current_user.ai_memory_enabled}
+
+
+@router.put("/memory", response_model=CompanionMemorySettings)
+def set_memory_settings(
+    data: CompanionMemorySettings,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    current_user.ai_memory_enabled = data.enabled
+    db.commit()
+    return {"enabled": data.enabled}
+
+
+@router.delete("/memory", status_code=status.HTTP_204_NO_CONTENT)
+def clear_memory(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    current_user.ai_memory_enabled = False
+    current_user.ai_memory_cleared_at = datetime.now(timezone.utc)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post("/conversations", response_model=CompanionConversationResponse, status_code=status.HTTP_201_CREATED)
@@ -41,10 +67,12 @@ def list_conversations(current_user: User = Depends(get_current_user), db: Sessi
 @router.get("/conversations/{conversation_id}/messages", response_model=list[CompanionMessageResponse])
 def get_messages(
     conversation_id: UUID,
+    limit: int = Query(200, ge=1, le=200),
+    before: UUID | None = None,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    return CompanionService.get_messages(db, current_user.id, conversation_id)
+    return CompanionService.get_messages(db, current_user.id, conversation_id, limit, before)
 
 
 @router.post("/conversations/{conversation_id}/messages", response_model=CompanionSendResponse)

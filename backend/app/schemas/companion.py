@@ -30,6 +30,7 @@ class CompanionMessageCreate(BaseModel):
     content: str = Field(min_length=1, max_length=4000)
     consent_to_ai_processing: bool
     include_wellness_context: bool = False
+    include_memory: bool = False
 
     @field_validator("content")
     @classmethod
@@ -38,6 +39,10 @@ class CompanionMessageCreate(BaseModel):
         if not value:
             raise ValueError("Message cannot be empty")
         return value
+
+
+class CompanionMemorySettings(BaseModel):
+    enabled: bool
 
 
 class CompanionMessageResponse(BaseModel):

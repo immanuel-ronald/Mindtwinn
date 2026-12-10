@@ -132,6 +132,7 @@ def test_openai_compatible_provider_handles_response_and_timeout(monkeypatch):
 
     def success(request, timeout):
         assert request.get_header("Authorization") == "Bearer test-key"
+        assert request.get_header("User-agent") == "MindTwinn/1.0"
         assert timeout == 20
         return Response()
 

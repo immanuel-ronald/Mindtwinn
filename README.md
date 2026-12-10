@@ -1,5 +1,7 @@
 # MindTwinn
 
+For setup, see [ENVIRONMENT_SETUP.md](ENVIRONMENT_SETUP.md); for hosted releases, see [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md). The persistence model is summarized in [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md), while [PROJECT_ARCHITECTURE.md](PROJECT_ARCHITECTURE.md), [API_DOCUMENTATION.md](API_DOCUMENTATION.md), and [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) describe the system and its verified state.
+
 **AI-Powered Personal Wellness Monitoring and Digital Twin Platform**
 
 MindTwinn is a comprehensive personal wellness ecosystem that collects voluntary, self-reported observations across multiple dimensions of everyday life (mood, sleep, physical/mindful activity, habits, goals, and reflections), calculates explainable patterns and mathematical correlations, and maintains an evolving, continuously updated personal Digital Twin representation.
@@ -141,13 +143,18 @@ The application will open at `http://localhost:5173`.
 | `FRONTEND_BASE_URL` | Trusted origin used in password reset email links | `http://localhost:5173` |
 | `PASSWORD_RESET_EXPIRE_MINUTES` | Password reset link expiration | `30` |
 | `SMTP_HOST` | SMTP server host for sending password reset emails | `localhost` |
-| `SMTP_PORT` | SMTP port | `1025` |
+| `SMTP_PORT` | SMTP port | `1025` (local mail catcher); `587` for STARTTLS in production |
+| `SMTP_USERNAME` / `SMTP_PASSWORD` | SMTP authentication credentials | Optional; required together when the provider requires authentication |
 | `SMTP_FROM_EMAIL` | Sender email address | `mindtwin@localhost` |
+| `SMTP_USE_SSL` / `SMTP_STARTTLS` | SMTP encryption mode | `false` / `false` for the local example; use exactly one secure mode in production |
+| `SMTP_TIMEOUT_SECONDS` | SMTP connection timeout | `15` |
 | `CORS_ORIGINS` | Permitted frontend origins | `http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173` |
 | `AI_PROVIDER` | AI provider type | `openai-compatible` |
 | `AI_BASE_URL` | Provider chat completions URL | `https://api.openai.com/v1/chat/completions` |
 | `AI_MODEL` | AI model name | `gpt-4o-mini` |
 | `AI_API_KEY` | Server-side AI provider API key | *Optional / provider-specific* |
+
+Production startup requires PostgreSQL, HTTPS frontend/CORS origins, a non-default `SECRET_KEY`, and configured SMTP delivery. See [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md) for provider and deployment configuration.
 
 ---
 

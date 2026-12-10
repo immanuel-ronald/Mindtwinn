@@ -44,7 +44,7 @@ def request_password_reset(
     response = {
         "message": "If an account exists for that email, a password reset link has been sent."
     }
-    if reset_info and (not reset_info.get("email_sent") or APP_ENV != "production"):
+    if reset_info and APP_ENV == "development" and not reset_info.get("email_sent"):
         response["dev_reset_token"] = reset_info["token"]
         response["dev_reset_url"] = reset_info["link"]
         response["message"] = (

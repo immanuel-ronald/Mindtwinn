@@ -1,6 +1,8 @@
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
+from typing import Literal
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel
 from sqlalchemy import Integer, func
 from sqlalchemy.orm import Session
 
@@ -13,6 +15,7 @@ from app.models.journal import JournalEntry
 from app.models.mood import MoodEntry
 from app.models.sleep import SleepEntry
 from app.models.user import User
+from app.services.wellbeing_report import build_report, interpret_report
 from app.services.digital_twin_service import DigitalTwinService
 
 router = APIRouter(
@@ -120,3 +123,46 @@ def sleep_analytics(days: int = Query(30, ge=7, le=365), current_user: User = De
 @router.get("/habits", summary="Return aggregated habit completion analytics")
 def habit_analytics(days: int = Query(30, ge=7, le=365), current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     return _summary(db, current_user.id, days)["habits"] | {"period_days": days}
+
+
+ReportPeriod = Literal["weekly", "monthly", "custom"]
+
+
+class ReportInterpretationRequest(BaseModel):
+    period: ReportPeriod = "weekly"
+    start: date | None = None
+    end: date | None = None
+    consent_to_ai_processing: bool
+
+
+def _report_range(period, start, end):
+    today = datetime.now(timezone.utc).date()
+    if period != "custom":
+        end = today
+        start = today - timedelta(days=6 if period == "weekly" else 29)
+    if start is None or end is None or not start <= end <= today or (end - start).days >= 366:
+        raise HTTPException(status_code=422, detail="Choose an inclusive date range of up to 366 days ending today or earlier.")
+    return start, end
+
+
+@router.get("/report", summary="Build a personalised wellbeing report over inclusive UTC dates")
+def wellbeing_report(
+    period: ReportPeriod = "weekly",
+    start: date | None = None,
+    end: date | None = None,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return build_report(db, current_user.id, *_report_range(period, start, end))
+
+
+@router.post("/report/interpretation", summary="Interpret aggregate report statistics with explicit AI consent")
+def wellbeing_report_interpretation(
+    data: ReportInterpretationRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if not data.consent_to_ai_processing:
+        raise HTTPException(status_code=400, detail="Consent is required before sharing report statistics with the AI provider.")
+    report = build_report(db, current_user.id, *_report_range(data.period, data.start, data.end))
+    return {"interpretation": interpret_report(report)}

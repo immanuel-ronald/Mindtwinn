@@ -334,3 +334,19 @@ export interface CompanionStatus {
   provider: string;
   model: string;
 }
+
+export interface WellbeingReport {
+  start: string;
+  end: string;
+  statistics: {
+    mood: { entries: number; mood_average: number | null; stress_average: number | null; energy_average: number | null };
+    journal: { entries: number; days_logged: number };
+    sleep: { entries: number; hours_average: number | null; quality_average: number | null };
+    habits: { entries: number; completed: number; by_habit: { name: string; logs: number; completed: number }[] };
+    activity: { entries: number; minutes: number; days_logged: number };
+    goals: { entries: number; currently_completed: number; current_status: { title: string; current: number; target: string; completed: boolean }[] };
+  };
+  observations: string[];
+  warnings: string[];
+  suggestions: { basis: string; suggestion: string; title: string; url: string; attribution: string }[];
+}

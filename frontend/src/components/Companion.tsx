@@ -33,6 +33,21 @@ const speechWindow = typeof window === "undefined" ? undefined : window as Windo
 const SpeechRecognitionAPI = speechWindow?.SpeechRecognition || speechWindow?.webkitSpeechRecognition;
 const errorText = (error: unknown) => error instanceof Error ? error.message : "The request failed. Please try again.";
 
+const PAGE_SIZE = 40;
+
+function MessageContent({ message }: { message: CompanionMessage }) {
+  if (message.role !== "assistant") return <p>{message.content}</p>;
+  const [body, references] = message.content.split("\n\nSources\n", 2);
+  return <><p>{body}</p>{references && <ul aria-label="Sources">
+    {references.split("\n").map(line => {
+      const [title, url, attribution] = line.split(" | ");
+      return url && /^https:\/\//.test(url)
+        ? <li key={line}><a href={url} target="_blank" rel="noreferrer">{title}</a>{attribution && <small> {attribution}</small>}</li>
+        : <li key={line}>{line}</li>;
+    })}
+  </ul>}</>;
+}
+
 export function Companion() {
   const [conversations, setConversations] = useState<CompanionConversation[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -40,6 +55,11 @@ export function Companion() {
   const [draft, setDraft] = useState("");
   const [consent, setConsent] = useState(false);
   const [includeContext, setIncludeContext] = useState(false);
+  const [memoryEnabled, setMemoryEnabled] = useState(false);
+  const [includeMemory, setIncludeMemory] = useState(false);
+  const [savingMemory, setSavingMemory] = useState(false);
+  const [hasOlder, setHasOlder] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [sending, setSending] = useState(false);
@@ -58,7 +78,10 @@ export function Companion() {
         setConversations(items);
         if (items.length) {
           setSelectedId(items[0].id);
-          setMessages(await api.listCompanionMessages(items[0].id));
+          const page = await api.listCompanionMessages(items[0].id, PAGE_SIZE);
+          if (!active) return;
+          setMessages(page);
+          setHasOlder(page.length === PAGE_SIZE);
         }
       } catch (loadError) {
         if (active) setError(errorText(loadError));
@@ -67,6 +90,11 @@ export function Companion() {
       }
     };
     void load();
+    void api.getCompanionMemory().then(settings => {
+      if (active) setMemoryEnabled(settings.enabled);
+    }).catch(loadError => {
+      if (active) setError(errorText(loadError));
+    });
     return () => {
       active = false;
       recognition.current?.stop();
@@ -79,14 +107,49 @@ export function Companion() {
     setDraft("");
     setConsent(false);
     setIncludeContext(false);
+    setIncludeMemory(false);
+    setHasOlder(false);
     setError("");
     setLoadingMessages(true);
     try {
-      setMessages(await api.listCompanionMessages(conversationId));
+      const page = await api.listCompanionMessages(conversationId, PAGE_SIZE);
+      setMessages(page);
+      setHasOlder(page.length === PAGE_SIZE);
     } catch (loadError) {
       setError(errorText(loadError));
     } finally {
       setLoadingMessages(false);
+    }
+  };
+
+  const loadOlder = async () => {
+    if (!selectedId || !messages.length || loadingOlder) return;
+    setLoadingOlder(true);
+    setError("");
+    try {
+      const page = await api.listCompanionMessages(selectedId, PAGE_SIZE, messages[0].id);
+      setMessages(current => [...page, ...current]);
+      setHasOlder(page.length === PAGE_SIZE);
+    } catch (loadError) {
+      setError(errorText(loadError));
+    } finally {
+      setLoadingOlder(false);
+    }
+  };
+
+  const changeMemory = async (enable: boolean, clear = false) => {
+    if (clear && !window.confirm("Clear Companion memory? Existing wellness records and chats stay in your account, but prior records are excluded from future wellness memory.")) return;
+    setSavingMemory(true);
+    setError("");
+    try {
+      if (clear) await api.clearCompanionMemory();
+      else await api.setCompanionMemory(enable);
+      setMemoryEnabled(enable);
+      setIncludeMemory(false);
+    } catch (failure) {
+      setError(errorText(failure));
+    } finally {
+      setSavingMemory(false);
     }
   };
 
@@ -100,6 +163,8 @@ export function Companion() {
       setDraft("");
       setConsent(false);
       setIncludeContext(false);
+      setIncludeMemory(false);
+      setHasOlder(false);
     } catch (createError) {
       setError(errorText(createError));
     }
@@ -124,7 +189,7 @@ export function Companion() {
 
   const saveToJournal = async () => {
     if (!selectedConversation || !messages.length) return;
-    if (!window.confirm("Copy this conversation to your private journal?")) return;
+    if (!window.confirm("Copy the messages currently loaded to your private journal?")) return;
     const content = messages.map(message => `${message.role === "user" ? "You" : "MindTwinn Companion"}:\n${message.content}`).join("\n\n").slice(0, 20000);
     try {
       await api.createJournal({
@@ -155,6 +220,7 @@ export function Companion() {
         content,
         consent_to_ai_processing: true,
         include_wellness_context: includeContext,
+        include_memory: memoryEnabled && includeMemory,
       });
       setMessages(current => [...current, result.user_message, result.assistant_message]);
       setConversations(current => current.map(item => item.id === selectedId
@@ -163,6 +229,7 @@ export function Companion() {
       setDraft("");
       setConsent(false);
       setIncludeContext(false);
+      setIncludeMemory(false);
     } catch (sendError) {
       setError(errorText(sendError));
     } finally {
@@ -214,10 +281,10 @@ export function Companion() {
 
   return <section className="companion-layout" aria-label="MindTwinn Companion">
     <div className="companion-sidebar" role="complementary" aria-label="Companion conversations">
-      <div className="companion-sidebar-head"><h2>Conversations</h2><button className="new-conversation" onClick={() => void startConversation()} aria-label="Start a new conversation" title="New conversation">＋</button></div>
+      <div className="companion-sidebar-head"><h2>Conversations</h2><button className="new-conversation" onClick={() => void startConversation()} disabled={loading || sending || loadingMessages || loadingOlder} aria-label="Start a new conversation" title="New conversation">＋</button></div>
       <div className="conversation-list" aria-label="Previous conversations">
         {loading && <div className="companion-loading" role="status">Loading conversations…</div>}
-        {!loading && conversations.map(conversation => <button className={`conversation-choice${selectedId === conversation.id ? " selected" : ""}`} key={conversation.id} onClick={() => void openConversation(conversation.id)} aria-current={selectedId === conversation.id ? "page" : undefined}>
+        {!loading && conversations.map(conversation => <button className={`conversation-choice${selectedId === conversation.id ? " selected" : ""}`} key={conversation.id} disabled={sending || loadingMessages || loadingOlder} onClick={() => void openConversation(conversation.id)} aria-current={selectedId === conversation.id ? "page" : undefined}>
           <strong>{conversation.title}</strong><small>{new Date(conversation.updated_at).toLocaleDateString()}</small>
         </button>)}
         {!loading && !conversations.length && <p className="conversation-empty">Your conversations will appear here.</p>}
@@ -226,12 +293,13 @@ export function Companion() {
 
     <div className="companion-main">
       {selectedConversation ? <>
-        <header className="companion-header"><div><span className="eyebrow">MINDTWINN COMPANION</span><h2>{selectedConversation.title}</h2></div><div className="companion-header-actions"><button className="save-conversation" onClick={() => void saveToJournal()} disabled={!messages.length}>Save as private journal</button><button className="delete-conversation" onClick={() => void deleteConversation()} aria-label="Delete conversation" title="Delete conversation">⌫</button></div></header>
+        <header className="companion-header"><div><span className="eyebrow">MINDTWINN COMPANION</span><h2>{selectedConversation.title}</h2></div><div className="companion-header-actions"><button className="save-conversation" onClick={() => void saveToJournal()} disabled={!messages.length || loadingOlder}>Save loaded messages as journal</button><button className="delete-conversation" onClick={() => void deleteConversation()} disabled={sending || loadingMessages || loadingOlder} aria-label="Delete conversation" title="Delete conversation">⌫</button></div></header>
           {saveNotice && <div className="save-notice" role="status">{saveNotice}<button onClick={() => setSaveNotice("")} aria-label="Dismiss saved notice">×</button></div>}
         <div className="companion-messages" role="log" aria-live="polite" aria-label="Conversation messages">
           {loadingMessages && <div className="companion-loading" role="status">Loading messages…</div>}
           {!loadingMessages && messages.length === 0 && <div className="companion-welcome"><span className="companion-mark">✳</span><h3>A place to think out loud.</h3><p>Share what is on your mind, at your own pace.</p></div>}
-          {messages.map(message => <article className={`chat-message ${message.role}`} key={message.id}><span>{message.role === "user" ? "You" : "MindTwinn Companion"}{message.context_shared && <small> · selected context shared</small>}</span><p>{message.content}</p></article>)}
+          {hasOlder && <button type="button" className="save-conversation" disabled={loadingOlder || sending} onClick={() => void loadOlder()}>{loadingOlder ? "Loading..." : "Load older messages"}</button>}
+          {messages.map(message => <article className={`chat-message ${message.role}`} key={message.id}><span>{message.role === "user" ? "You" : "MindTwinn Companion"}{message.context_shared && <small> · selected context shared</small>}</span><MessageContent message={message} /></article>)}
           {sending && <div className="companion-loading" role="status"><span className="loading-dot" /> Companion is thinking…</div>}
         </div>
         <form className="companion-composer" onSubmit={event => void sendMessage(event)}>
@@ -240,7 +308,12 @@ export function Companion() {
             <label><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} /><span>I consent to sending this message to the configured AI provider.</span></label>
             <label><input type="checkbox" checked={includeContext} onChange={event => setIncludeContext(event.target.checked)} /><span>Include a limited selection of my wellness records for context.</span></label>
           </div>
-          <div className="provider-disclosure">Messages go to your configured AI provider. Selected context includes only recent records; Companion does not add chats to your journal or Twin.</div>
+          <div className="consent-options">
+            <label><input type="checkbox" checked={memoryEnabled} disabled={savingMemory || sending} onChange={event => void changeMemory(event.target.checked)} /><span>Enable Companion memory for this account.</span></label>
+            {memoryEnabled && <label><input type="checkbox" checked={includeMemory} onChange={event => setIncludeMemory(event.target.checked)} /><span>Include relevant historical records and prior chats with this message.</span></label>}
+            <button type="button" className="save-conversation" disabled={savingMemory || sending} onClick={() => void changeMemory(false, true)}>Clear memory</button>
+          </div>
+          <div className="provider-disclosure">Messages and recent turns from this chat go to the configured AI provider. Sharing wellness records or prior chats is optional.</div>
           <div className="input-row">
             <button type="button" className={`voice-button${listening ? " listening" : ""}`} onClick={toggleVoice} aria-label={listening ? "Stop voice input" : "Start voice input"} title={SpeechRecognitionAPI ? "Voice input" : "Voice input unavailable in this browser"} disabled={!SpeechRecognitionAPI || sending}>{listening ? "■" : "◉"}</button>
             <textarea value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={handleInputKeyDown} maxLength={4000} rows={2} aria-label="Write a message" placeholder="Write what is on your mind…" disabled={!selectedId || sending} />

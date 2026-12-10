@@ -11,6 +11,7 @@ vi.mock("../api/client", () => ({
     deleteCompanionConversation: vi.fn(),
     listCompanionConversations: vi.fn(),
     listCompanionMessages: vi.fn(),
+    getCompanionMemory: vi.fn(),
     sendCompanionMessage: vi.fn(),
   },
 }));
@@ -30,6 +31,7 @@ describe("Companion", () => {
     vi.clearAllMocks();
     vi.mocked(api.listCompanionConversations).mockResolvedValue([]);
     vi.mocked(api.listCompanionMessages).mockResolvedValue([]);
+    vi.mocked(api.getCompanionMemory).mockResolvedValue({ enabled: false });
     vi.mocked(api.createCompanionConversation).mockResolvedValue(conversation);
   });
 
@@ -41,6 +43,28 @@ describe("Companion", () => {
     expect(screen.getByRole("button", { name: "Start voice input" }).hasAttribute("disabled")).toBe(true);
     expect((messageInput as HTMLTextAreaElement).disabled).toBe(false);
     expect(screen.getByText("Voice recognition is unavailable here; text input is ready.")).toBeTruthy();
+  });
+
+  it("loads older messages before the current page", async () => {
+    const message = (index: number) => ({
+      id: String(index),
+      conversation_id: conversation.id,
+      user_id: conversation.user_id,
+      role: "user" as const,
+      content: `Message ${index}`,
+      context_shared: false,
+      created_at: conversation.created_at,
+    });
+    vi.mocked(api.listCompanionConversations).mockResolvedValue([conversation]);
+    vi.mocked(api.listCompanionMessages)
+      .mockResolvedValueOnce(Array.from({ length: 40 }, (_, index) => message(index + 2)))
+      .mockResolvedValueOnce([message(1)]);
+    render(<Companion />);
+    fireEvent.click(await screen.findByRole("button", { name: "Load older messages" }));
+
+    const older = await screen.findByText("Message 1");
+    expect(older.parentElement?.nextElementSibling?.textContent).toContain("Message 2");
+    expect(api.listCompanionMessages).toHaveBeenLastCalledWith(conversation.id, 40, "2");
   });
 
   it("retains the draft and does not append history when sending fails", async () => {
@@ -60,6 +84,7 @@ describe("Companion", () => {
       content: "A message that needs a reply",
       consent_to_ai_processing: true,
       include_wellness_context: false,
+      include_memory: false,
     });
   });
 });

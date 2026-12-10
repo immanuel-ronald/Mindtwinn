@@ -5,7 +5,7 @@ services:
     environment:
       POSTGRES_DB: mindtwin
       POSTGRES_USER: mindtwin
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD before deployment}
     volumes:
       - mindtwin-db:/var/lib/postgresql/data
     healthcheck:
@@ -20,9 +20,23 @@ services:
       dockerfile: backend/Dockerfile
     environment:
       APP_ENV: production
-      DATABASE_URL: postgresql+psycopg2://mindtwin:${POSTGRES_PASSWORD:-change-me}@db:5432/mindtwin
+      DATABASE_URL: postgresql+psycopg2://mindtwin:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD before deployment}@db:5432/mindtwin
       SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY before deployment}
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080}
+      CORS_ORIGINS: ${CORS_ORIGINS:?Set CORS_ORIGINS before deployment}
+      FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:?Set FRONTEND_BASE_URL before deployment}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_PROVIDER: ${AI_PROVIDER:-openai-compatible}
+      AI_BASE_URL: ${AI_BASE_URL:-https://api.openai.com/v1/chat/completions}
+      AI_MODEL: ${AI_MODEL:-gpt-4o-mini}
+      SMTP_HOST: ${SMTP_HOST:?Set SMTP_HOST before deployment}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:?Set SMTP_FROM_EMAIL before deployment}
+      SMTP_USE_SSL: ${SMTP_USE_SSL:-false}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+      PASSWORD_RESET_EXPIRE_MINUTES: ${PASSWORD_RESET_EXPIRE_MINUTES:-30}
+      SMTP_TIMEOUT_SECONDS: ${SMTP_TIMEOUT_SECONDS:-15}
     depends_on:
       db:
         condition: service_healthy
@@ -34,7 +48,7 @@ services:
       context: ..
       dockerfile: frontend/Dockerfile
       args:
-        VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
+        VITE_API_URL: ${VITE_API_URL:?Set VITE_API_URL before deployment}
     depends_on:
       - api
     ports:

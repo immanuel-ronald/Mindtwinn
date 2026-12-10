@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, CheckConstraint, Column, DateTime, ForeignKey, String, Text
+from sqlalchemy import Boolean, CheckConstraint, Column, DateTime, ForeignKey, Index, String, Text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 
@@ -23,6 +23,7 @@ class CompanionConversation(Base):
 class CompanionMessage(Base):
     __tablename__ = "companion_messages"
     __table_args__ = (
+        Index("ix_companion_message_history", "conversation_id", "created_at", "id"),
         CheckConstraint("role IN ('user', 'assistant')", name="ck_companion_messages_role"),
         CheckConstraint("length(content) BETWEEN 1 AND 12000", name="ck_companion_messages_content_length"),
     )

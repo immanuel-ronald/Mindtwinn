@@ -1,6 +1,7 @@
 import { FormEvent, ReactNode, useEffect, useState } from "react";
 import { api } from "./api/client";
 import { Companion } from "./components/Companion";
+import { WellbeingReports } from "./components/WellbeingReports";
 import "./auth-reset.css";
 import {
   Activity,
@@ -31,6 +32,7 @@ type View =
   | "sleep"
   | "habits"
   | "goals"
+  | "reports"
   | "companion"
   | "settings";
 
@@ -42,6 +44,7 @@ const navigation: Array<[View, string, string]> = [
   ["sleep", "Sleep", "☾"],
   ["habits", "Habits & Activity", "◇"],
   ["goals", "Goals", "⚑"],
+  ["reports", "Reports", "▥"],
   ["companion", "Companion", "✳"],
   ["settings", "Settings", "⚙"],
 ];
@@ -122,7 +125,7 @@ export function App() {
       setActivitySummary(activitySumm);
       setGoals(goalList);
     } catch (err) {
-      api.setToken(null);
+      api.logout();
       setUser(null);
       setError(errorText(err));
     } finally {
@@ -132,7 +135,7 @@ export function App() {
 
   useEffect(() => {
     if (new URLSearchParams(window.location.hash.slice(1)).has("reset_token")) {
-      api.setToken(null);
+      api.logout();
       setLoading(false);
     } else if (localStorage.getItem("access_token")) {
       void refresh();
@@ -190,7 +193,7 @@ export function App() {
         <button
           className="profile"
           onClick={() => {
-            api.setToken(null);
+            api.logout();
             setUser(null);
           }}
           title="Sign out"
@@ -256,8 +259,9 @@ export function App() {
           />
         )}
         {view === "goals" && <GoalsView goals={goals} refresh={refresh} />}
+        {view === "reports" && <WellbeingReports />}
         {view === "companion" && <Companion />}
-        {view === "settings" && <Settings user={user} refresh={refresh} onSignOut={() => setUser(null)} />}
+        {view === "settings" && <Settings user={user} refresh={refresh} onSignOut={() => { api.logout(); setUser(null); }} />}
       </main>
     </div>
   );

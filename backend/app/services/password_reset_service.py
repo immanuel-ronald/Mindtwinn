@@ -2,6 +2,7 @@ import hashlib
 import logging
 import secrets
 import smtplib
+import ssl
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
 
@@ -17,6 +18,7 @@ from app.config.settings import (
     SMTP_PASSWORD,
     SMTP_PORT,
     SMTP_STARTTLS,
+    SMTP_TIMEOUT_SECONDS,
     SMTP_USE_SSL,
     SMTP_USERNAME,
 )
@@ -45,9 +47,12 @@ def _send_reset_email(email: str, link: str) -> None:
         "If you did not request this, you can ignore this email."
     )
     smtp_class = smtplib.SMTP_SSL if SMTP_USE_SSL else smtplib.SMTP
-    with smtp_class(SMTP_HOST, SMTP_PORT, timeout=10) as smtp:
+    smtp_options = {"timeout": SMTP_TIMEOUT_SECONDS}
+    if SMTP_USE_SSL:
+        smtp_options["context"] = ssl.create_default_context()
+    with smtp_class(SMTP_HOST, SMTP_PORT, **smtp_options) as smtp:
         if SMTP_STARTTLS and not SMTP_USE_SSL:
-            smtp.starttls()
+            smtp.starttls(context=ssl.create_default_context())
         if SMTP_USERNAME:
             smtp.login(SMTP_USERNAME, SMTP_PASSWORD)
         smtp.send_message(message)
@@ -76,7 +81,7 @@ class PasswordResetService:
             email_sent = True
             logger.info("Password reset email dispatched for user_id=%s", user.id)
         except Exception as exc:
-            logger.warning("Password reset email delivery failed for user_id=%s: %s", user.id, exc)
+            logger.warning("Password reset email delivery failed for user_id=%s (%s)", user.id, type(exc).__name__)
             if APP_ENV == "production":
                 db.execute(
                     update(PasswordResetToken)

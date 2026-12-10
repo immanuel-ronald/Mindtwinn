@@ -9,6 +9,7 @@ import {
   DailySeriesItem,
   DashboardData,
   DigitalTwinProfile,
+  WellbeingReport,
   DigitalTwinSnapshot,
   EmotionEntry,
   Goal,
@@ -53,6 +54,10 @@ class ApiClient {
         localStorage.removeItem("refresh_token");
       }
     }
+  }
+
+  logout() {
+    this.setTokens(null, null);
   }
 
   getToken(): string | null {
@@ -210,7 +215,7 @@ class ApiClient {
 
   async deleteAccount(): Promise<void> {
     await this.request<void>("/users/me", { method: "DELETE" });
-    this.setToken(null);
+    this.logout();
   }
 
   // Dashboard & Analytics
@@ -444,13 +449,43 @@ class ApiClient {
     return this.request<CompanionConversation[]>("/companion/conversations");
   }
 
-  async listCompanionMessages(conversationId: string): Promise<CompanionMessage[]> {
-    return this.request<CompanionMessage[]>(`/companion/conversations/${encodeURIComponent(conversationId)}/messages`);
+  async listCompanionMessages(conversationId: string, limit = 40, before?: string): Promise<CompanionMessage[]> {
+    const query = new URLSearchParams({ limit: String(limit) });
+    if (before) query.set("before", before);
+    return this.request<CompanionMessage[]>(`/companion/conversations/${encodeURIComponent(conversationId)}/messages?${query}`);
+  }
+
+  async getCompanionMemory(): Promise<{ enabled: boolean }> {
+    return this.request("/companion/memory");
+  }
+
+  async setCompanionMemory(enabled: boolean): Promise<{ enabled: boolean }> {
+    return this.request("/companion/memory", { method: "PUT", body: JSON.stringify({ enabled }) });
+  }
+
+  async clearCompanionMemory(): Promise<void> {
+    await this.request<void>("/companion/memory", { method: "DELETE" });
+  }
+
+  async getWellbeingReport(period: "weekly" | "monthly" | "custom", start: string, end: string): Promise<WellbeingReport> {
+    const query = new URLSearchParams({ period });
+    if (period === "custom") {
+      query.set("start", start);
+      query.set("end", end);
+    }
+    return this.request<WellbeingReport>(`/analytics/report?${query}`);
+  }
+
+  async interpretWellbeingReport(start: string, end: string): Promise<{ interpretation: string }> {
+    return this.request("/analytics/report/interpretation", {
+      method: "POST",
+      body: JSON.stringify({ period: "custom", start, end, consent_to_ai_processing: true }),
+    });
   }
 
   async sendCompanionMessage(
     conversationId: string,
-    data: { content: string; consent_to_ai_processing: boolean; include_wellness_context: boolean }
+    data: { content: string; consent_to_ai_processing: boolean; include_wellness_context: boolean; include_memory: boolean }
   ): Promise<CompanionSendResponse> {
     return this.request<CompanionSendResponse>(`/companion/conversations/${encodeURIComponent(conversationId)}/messages`, {
       method: "POST",

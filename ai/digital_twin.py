@@ -141,8 +141,12 @@ class DigitalTwinSynthesizer:
             activities=activity_entries,
             journals=sorted_journals,
             habit_logs=habit_logs,
-            days=30,
+            days=42,
         )
+        today = datetime.now(timezone.utc).date()
+        baseline_comparisons = BehaviorTrendAnalyzer.compare_personal_baseline(daily_series, today)
+        cutoff = (today - timedelta(days=29)).isoformat()
+        daily_series = [row for row in daily_series if row["date"] >= cutoff]
         relationships = BehaviorTrendAnalyzer.compute_cross_dimension_correlations(daily_series)
 
         # Weekday vs weekend mood observation when enough spread exists
@@ -318,6 +322,7 @@ class DigitalTwinSynthesizer:
                 "sentiment_trend": sentiment_trend,
                 "emotion_distribution": dict(emotion_counter.most_common(8)),
                 "relationships": relationships,
+                "baseline_comparisons": baseline_comparisons,
                 "daily_series": daily_series,
                 "historical_changes": historical_changes,
             },

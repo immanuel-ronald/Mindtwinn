@@ -2,13 +2,20 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session
 
-from app.models.goal import Goal
+from app.models.goal import Goal, GoalProgressEntry
 
 
 class GoalRepository:
     @staticmethod
+    def _record_progress(db: Session, goal: Goal) -> None:
+        db.add(GoalProgressEntry(goal_id=goal.id, current_value=goal.current_value,
+                                 target_value=goal.target_value, is_completed=goal.is_completed))
+
+    @staticmethod
     def create(db: Session, goal: Goal) -> Goal:
         db.add(goal)
+        db.flush()
+        GoalRepository._record_progress(db, goal)
         db.commit()
         db.refresh(goal)
         return goal
@@ -30,9 +37,12 @@ class GoalRepository:
 
     @staticmethod
     def update(db: Session, goal: Goal, update_data: dict) -> Goal:
+        original = goal.current_value, goal.target_value, goal.is_completed
         for key, value in update_data.items():
             if value is not None:
                 setattr(goal, key, value)
+        if original != (goal.current_value, goal.target_value, goal.is_completed):
+            GoalRepository._record_progress(db, goal)
         db.commit()
         db.refresh(goal)
         return goal

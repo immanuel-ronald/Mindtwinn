@@ -21,8 +21,7 @@ class DigitalTwinRepository:
     @staticmethod
     def update(db: Session, twin: DigitalTwin, update_data: dict) -> DigitalTwin:
         for key, value in update_data.items():
-            if value is not None:
-                setattr(twin, key, value)
+            setattr(twin, key, value)
         twin.updated_at = datetime.now(timezone.utc)
         db.commit()
         db.refresh(twin)
@@ -39,7 +38,7 @@ class DigitalTwinRepository:
     def get_snapshots(db: Session, user_id: UUID, limit: int = 20):
         return (
             db.query(DigitalTwinSnapshot)
-            .filter(DigitalTwinSnapshot.user_id == user_id)
+            .filter(DigitalTwinSnapshot.user_id == user_id, DigitalTwinSnapshot.invalidated_at.is_(None))
             .order_by(DigitalTwinSnapshot.timestamp.desc())
             .limit(limit)
             .all()

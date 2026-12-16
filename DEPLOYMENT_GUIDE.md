@@ -43,3 +43,19 @@ Run backend tests and Alembic migration checks, then `npm test` and `npm run bui
 - Plan database backups, retention, monitoring, and a rollback procedure before launch.
 - SQLite is useful for local development; use PostgreSQL for a multi-instance production API.
 - MindTwinn is a wellness awareness tool, not a diagnostic or treatment service.
+
+## PostgreSQL backup and restore drill
+
+Choose backup frequency and retention from the deployment's recovery point and recovery time requirements. Store encrypted backups outside the application host and restrict restore access. The Compose named volume provides persistence across container replacement. Keep a separate backup for volume or host loss.
+
+Use PostgreSQL client tools compatible with the server. Configure the source and restore endpoints through the platform secret manager or a private PostgreSQL service file. In the example, `mindtwinn-production` is the backup source and `mindtwinn-restore-drill` points to a fresh, isolated database.
+
+```sh
+pg_dump --dbname="service=mindtwinn-production" --format=custom --file="mindtwinn.dump"
+pg_restore --list mindtwinn.dump
+pg_restore --exit-on-error --no-owner --no-privileges --dbname="service=mindtwinn-restore-drill" mindtwinn.dump
+```
+
+A successful archive listing checks readability. To verify recovery, restore an archive to staging, check the Alembic revision, then test sign-in, record and chat retrieval, and cross-user isolation with staging test accounts. Record the time to restore and keep the restore target private. For managed point-in-time recovery, test the host's separate restore workflow as well.
+
+Monitor PostgreSQL connections, disk usage, backup failures, and API latency. The API checks pooled PostgreSQL connections before reuse so a database restart can recover without reusing a stale connection. Tune pool limits against the host's connection budget before adding API replicas.

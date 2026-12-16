@@ -25,6 +25,8 @@ class DigitalTwinResponse(BaseModel):
 
 
 class DigitalTwinSnapshotResponse(BaseModel):
+    algorithm_version: str | None = None
+    window_findings: list[dict] | None = None
     id: UUID
     digital_twin_id: UUID
     user_id: UUID

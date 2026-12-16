@@ -7,7 +7,7 @@ from app.config.settings import DATABASE_URL
 
 
 connect_args = {}
-engine_options = {}
+engine_options = {"pool_pre_ping": True} if DATABASE_URL.startswith("postgresql") else {}
 if DATABASE_URL.startswith("sqlite"):
     connect_args = {"check_same_thread": False}
     if DATABASE_URL in {"sqlite://", "sqlite:///:memory:"}:

@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.auth.jwt_handler import decode_token
 from app.database.dependencies import get_db
+from app.models.intelligence import RevokedSession
 from app.repositories.user_repository import UserRepository
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
@@ -33,4 +34,7 @@ def get_current_user(
     if payload.get("token_version", 0) != user.token_version:
         raise credentials_exception
 
+    sid = payload.get("sid")
+    if sid and db.get(RevokedSession, sid) is not None:
+        raise credentials_exception
     return user

@@ -1,5 +1,5 @@
 from collections import defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 import numpy as np
@@ -137,10 +137,11 @@ class BehaviorTrendAnalyzer:
         journals: list[dict],
         habit_logs: list[dict],
         days: int = 30,
+        as_of: date | None = None,
     ) -> list[dict]:
         """Aggregate user wellness records into chronological daily buckets."""
-        now = datetime.now(timezone.utc)
-        cutoff = (now - timedelta(days=days - 1)).date()
+        today = as_of or datetime.now(timezone.utc).date()
+        cutoff = today - timedelta(days=days - 1)
 
         buckets: dict[str, dict[str, Any]] = defaultdict(
             lambda: {
@@ -150,6 +151,7 @@ class BehaviorTrendAnalyzer:
                 "sleep_hours": [],
                 "sleep_qualities": [],
                 "activity_minutes": 0,
+                "activity_logged": False,
                 "activity_intensities": [],
                 "journal_sentiments": [],
                 "journal_count": 0,
@@ -160,8 +162,8 @@ class BehaviorTrendAnalyzer:
 
         for item in moods:
             dt = _parse_dt(item.get("created_at"))
-            if dt and dt.date() >= cutoff:
-                key = dt.date().isoformat()
+            if dt and cutoff <= dt.astimezone(timezone.utc).date() <= today:
+                key = dt.astimezone(timezone.utc).date().isoformat()
                 if item.get("mood_score") is not None:
                     buckets[key]["mood_scores"].append(float(item["mood_score"]))
                 if item.get("energy_level") is not None:
@@ -171,8 +173,8 @@ class BehaviorTrendAnalyzer:
 
         for item in sleeps:
             dt = _parse_dt(item.get("wake_time") or item.get("created_at"))
-            if dt and dt.date() >= cutoff:
-                key = dt.date().isoformat()
+            if dt and cutoff <= dt.astimezone(timezone.utc).date() <= today:
+                key = dt.astimezone(timezone.utc).date().isoformat()
                 if item.get("sleep_duration_hours") is not None:
                     buckets[key]["sleep_hours"].append(float(item["sleep_duration_hours"]))
                 if item.get("sleep_quality") is not None:
@@ -180,16 +182,17 @@ class BehaviorTrendAnalyzer:
 
         for item in activities:
             dt = _parse_dt(item.get("occurred_at") or item.get("created_at"))
-            if dt and dt.date() >= cutoff:
-                key = dt.date().isoformat()
+            if dt and cutoff <= dt.astimezone(timezone.utc).date() <= today:
+                key = dt.astimezone(timezone.utc).date().isoformat()
+                buckets[key]["activity_logged"] = True
                 buckets[key]["activity_minutes"] += int(item.get("duration_minutes") or 0)
                 if item.get("intensity") is not None:
                     buckets[key]["activity_intensities"].append(float(item["intensity"]))
 
         for item in journals:
             dt = _parse_dt(item.get("created_at"))
-            if dt and dt.date() >= cutoff:
-                key = dt.date().isoformat()
+            if dt and cutoff <= dt.astimezone(timezone.utc).date() <= today:
+                key = dt.astimezone(timezone.utc).date().isoformat()
                 buckets[key]["journal_count"] += 1
                 sentiment = item.get("sentiment_analysis") or {}
                 if isinstance(sentiment, dict) and sentiment.get("compound_score") is not None:
@@ -205,7 +208,7 @@ class BehaviorTrendAnalyzer:
                     day = None
             elif hasattr(logged_on, "isoformat"):
                 day = logged_on
-            if day and day >= cutoff:
+            if day and cutoff <= day <= today:
                 key = day.isoformat()
                 buckets[key]["habit_total"] += 1
                 if item.get("completed"):
@@ -223,15 +226,48 @@ class BehaviorTrendAnalyzer:
                     "sleep_hours": round(float(np.mean(b["sleep_hours"])), 2) if b["sleep_hours"] else None,
                     "sleep_quality": round(float(np.mean(b["sleep_qualities"])), 2) if b["sleep_qualities"] else None,
                     "activity_minutes": b["activity_minutes"],
+                    "activity_logged": b["activity_logged"],
                     "journal_count": b["journal_count"],
                     "journal_sentiment": round(float(np.mean(b["journal_sentiments"])), 2) if b["journal_sentiments"] else None,
                     "habit_completion_rate": round(b["habit_completed"] / b["habit_total"], 2) if b["habit_total"] else None,
                 }
             )
+        daily_by_date = {date.fromisoformat(row["date"]): row for row in series}
+        for row in series:
+            day = date.fromisoformat(row["date"])
+            window = [daily_by_date.get(day - timedelta(days=offset), {}) for offset in range(7)
+                      if (day - cutoff).days >= offset]
+            for metric in ("mood_avg", "sleep_hours"):
+                values = [item[metric] for item in window if item.get(metric) is not None]
+                row[f"{metric}_rolling_7d"] = round(float(np.mean(values)), 2) if len(values) >= 3 else None
+                row[f"{metric}_rolling_7d_days"] = len(values)
         return series
 
     @staticmethod
-    def compute_cross_dimension_correlations(daily_series: list[dict]) -> list[dict]:
+    def compare_personal_baseline(daily_series: list[dict], as_of: date) -> list[dict]:
+        """Compare two disjoint windows using one observation per logged day."""
+        recent_start = as_of - timedelta(days=13)
+        baseline_start = recent_start - timedelta(days=28)
+        dated = [(date.fromisoformat(row["date"]), row) for row in daily_series]
+        result = []
+        for key, label in (("mood_avg", "Mood"), ("stress_avg", "Stress"),
+                           ("energy_avg", "Energy"), ("sleep_hours", "Sleep hours")):
+            recent = [row[key] for day, row in dated if recent_start <= day <= as_of and row.get(key) is not None]
+            baseline = [row[key] for day, row in dated if baseline_start <= day < recent_start and row.get(key) is not None]
+            recent_mean = float(np.mean(recent)) if recent else None
+            baseline_mean = float(np.mean(baseline)) if baseline else None
+            result.append({
+                "label": label,
+                "recent_average": round(recent_mean, 2) if recent_mean is not None else None,
+                "baseline_average": round(baseline_mean, 2) if baseline_mean is not None else None,
+                "recent_days": len(recent),
+                "baseline_days": len(baseline),
+                "change": round(recent_mean - baseline_mean, 2) if len(recent) >= 5 and len(baseline) >= 7 else None,
+            })
+        return result
+
+    @staticmethod
+    def compute_cross_dimension_correlations(daily_series: list[dict], minimum_pairs: int = 5) -> list[dict]:
         """Compute non-causal Pearson correlations across paired daily wellness dimensions."""
         pairs = [
             ("sleep_hours", "mood_avg", "Sleep duration & mood"),
@@ -241,23 +277,27 @@ class BehaviorTrendAnalyzer:
             ("activity_minutes", "stress_avg", "Activity minutes & stress"),
             ("habit_completion_rate", "mood_avg", "Habit completion & mood"),
             ("journal_sentiment", "mood_avg", "Journal tone & mood"),
+            ("sleep_hours", "habit_completion_rate", "Sleep duration & habit adherence"),
+            ("activity_minutes", "goal_change", "Activity minutes & goal progress"),
         ]
         relationships = []
         for x_key, y_key, label in pairs:
             paired = [
-                (float(row[x_key]), float(row[y_key]))
+                (float(row[x_key]), float(row[y_key]), row.get("date"))
                 for row in daily_series
                 if row.get(x_key) is not None and row.get(y_key) is not None
+                and (x_key != "activity_minutes" or row.get("activity_logged", True))
             ]
-            if len(paired) < 5:
+            if len(paired) < minimum_pairs:
                 relationships.append(
                     {
                         "pair": label,
                         "dimensions": [x_key, y_key],
                         "correlation": None,
                         "sample_size": len(paired),
+                        "paired_dates": [item[2] for item in paired if item[2]],
                         "status": "insufficient_data",
-                        "summary": f"Need at least 5 paired days to examine {label.lower()} ({len(paired)} recorded).",
+                        "summary": f"Need at least {minimum_pairs} paired days to examine {label.lower()} ({len(paired)} recorded).",
                     }
                 )
                 continue
@@ -283,6 +323,7 @@ class BehaviorTrendAnalyzer:
                     "dimensions": [x_key, y_key],
                     "correlation": r,
                     "sample_size": len(paired),
+                    "paired_dates": [item[2] for item in paired if item[2]],
                     "status": status,
                     "summary": summary,
                 }

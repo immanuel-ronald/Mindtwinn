@@ -1,0 +1,15 @@
+.wellbeing-report h4 { margin-top: 1.35rem; }
+.wellbeing-report ul { padding-inline-start: 1.4rem; }
+.wellbeing-report li + li { margin-top: 0.3rem; }
+.wellbeing-report-controls { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
+
+@media print {
+  body:has(.wellbeing-report) { background: white; color: black; }
+  .app-shell:has(.wellbeing-report) { display: block; }
+  .app-shell:has(.wellbeing-report) > aside,
+  .app-shell:has(.wellbeing-report) main > :not(.wellbeing-report),
+  .wellbeing-report .wellbeing-report-controls { display: none !important; }
+  .wellbeing-report { margin: 0; padding: 0; max-width: none; color: black; border: 0; box-shadow: none; }
+  .wellbeing-report h2, .wellbeing-report h3, .wellbeing-report h4 { break-after: avoid; }
+  .wellbeing-report li { break-inside: avoid; }
+}

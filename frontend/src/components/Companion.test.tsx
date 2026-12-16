@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../api/client";
@@ -65,6 +65,95 @@ describe("Companion", () => {
     const older = await screen.findByText("Message 1");
     expect(older.parentElement?.nextElementSibling?.textContent).toContain("Message 2");
     expect(api.listCompanionMessages).toHaveBeenLastCalledWith(conversation.id, 40, "2");
+  });
+
+  it("renders formatting in saved replies while preserving the original user message", async () => {
+    const base = {
+      conversation_id: conversation.id, user_id: conversation.user_id,
+      created_at: conversation.created_at, context_shared: false,
+    };
+    vi.mocked(api.listCompanionConversations).mockResolvedValue([conversation]);
+    vi.mocked(api.listCompanionMessages).mockResolvedValue([
+      { ...base, id: "user", role: "user", content: "What does ### mean?" },
+      { ...base, id: "assistant", role: "assistant", content: [
+        "Start simple.",
+        "",
+        "### A short plan",
+        "- **Pick one activity.**",
+        "- Try it *today*.",
+        "",
+        "1. Take a break.",
+        "2. Check in again.",
+        "",
+        "<strong>HTML stays text</strong>",
+        "",
+        "Sources",
+        "[1] Source title | https://example.com/reference",
+      ].join("\r\n") },
+    ]);
+    render(<Companion />);
+    await screen.findByRole("heading", { name: "A short plan" });
+
+    expect(screen.getByText("What does ### mean?")).toBeTruthy();
+    expect(screen.getByText("Pick one activity.").tagName).toBe("STRONG");
+    expect(screen.getByText("today").tagName).toBe("EM");
+    expect(screen.getByText("Take a break.").closest("ol")).toBeTruthy();
+    expect(screen.getByText("Pick one activity.").closest("ul")).toBeTruthy();
+    expect(screen.getByText("<strong>HTML stays text</strong>").tagName).toBe("P");
+    expect(screen.getByRole("link", { name: "[1] Source title" }).getAttribute("href")).toBe("https://example.com/reference");
+  });
+
+  it("keeps send permission scoped to one conversation and allows revocation", async () => {
+    const other = { ...conversation, id: "another-conversation", title: "Another conversation" };
+    vi.mocked(api.listCompanionConversations).mockResolvedValue([conversation, other]);
+    const message = (id: string, role: "user" | "assistant", content: string) => ({
+      id, role, content, conversation_id: conversation.id, user_id: conversation.user_id,
+      created_at: conversation.created_at, context_shared: false,
+    });
+    vi.mocked(api.sendCompanionMessage)
+      .mockResolvedValueOnce({
+        user_message: message("1", "user", "First prompt"),
+        assistant_message: message("2", "assistant", "First reply"),
+      })
+      .mockResolvedValueOnce({
+        user_message: message("3", "user", "Follow-up prompt"),
+        assistant_message: message("4", "assistant", "Follow-up reply"),
+      });
+    render(<Companion />);
+    const input = await screen.findByRole("textbox", { name: "Write a message" });
+    const permission = () => screen.getByRole("checkbox", { name: /Allow AI replies/ }) as HTMLInputElement;
+    const share = screen.getByRole("checkbox", { name: /Include a limited selection/ }) as HTMLInputElement;
+    const send = screen.getByRole("button", { name: "Send message" }) as HTMLButtonElement;
+
+    fireEvent.change(input, { target: { value: "First prompt" } });
+    expect(send.disabled).toBe(true);
+    fireEvent.click(permission());
+    fireEvent.click(share);
+    fireEvent.click(send);
+    await screen.findByText("First reply");
+    expect(permission().checked).toBe(true);
+    expect(share.checked).toBe(false);
+
+    fireEvent.change(input, { target: { value: "Follow-up prompt" } });
+    expect(send.disabled).toBe(false);
+    fireEvent.click(send);
+    await screen.findByText("Follow-up reply");
+    expect(api.sendCompanionMessage).toHaveBeenNthCalledWith(2, conversation.id, {
+      content: "Follow-up prompt", consent_to_ai_processing: true,
+      include_wellness_context: false, include_memory: false,
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Another conversation/ }));
+    expect(permission().checked).toBe(false);
+    const original = screen.getByRole("button", { name: /First prompt/ }) as HTMLButtonElement;
+    await waitFor(() => expect(original.disabled).toBe(false));
+    fireEvent.click(original);
+    expect(permission().checked).toBe(true);
+    await waitFor(() => expect(original.disabled).toBe(false));
+    fireEvent.change(input, { target: { value: "Unsent draft" } });
+    fireEvent.click(permission());
+    expect(send.disabled).toBe(true);
+    expect(api.sendCompanionMessage).toHaveBeenCalledTimes(2);
   });
 
   it("retains the draft and does not append history when sending fails", async () => {

@@ -1,0 +1,143 @@
+"""Original, individually scoped summaries of linked public guidance."""
+
+from .wellness_knowledge import NHS_ATTRIBUTION, WellnessSource, NIMH
+
+
+def group(title, url, entries, attribution="", publication_date=None):
+    return tuple(WellnessSource(key, f"{title} — {label}", url, keywords, summary,
+                               attribution, publication_date) for key, label, keywords, summary in entries)
+
+
+ADDITIONAL_SOURCES = (
+    *group("WHO: Doing What Matters in Times of Stress", "https://www.who.int/publications/i/item/9789240003927", (
+        ("distance-from-thoughts", "Getting some distance from thoughts", "thoughts replay worries unhook intrusive spiral",
+         "Silently describe a repeated worry as a thought you are having. Then deliberately give attention to the task or person in front of you."),
+        ("allow-feelings", "Making room for feelings", "emotion feelings resistance accept discomfort overwhelming",
+         "Notice where a difficult emotion shows up in your body and leave space for it while you breathe. You can let the feeling be present without making it the sole basis for your next action."),
+        ("values-action", "Acting on a value", "values purpose meaningful motivation priorities",
+         "Choose a quality you want to show, such as care or patience. Find one small action that expresses it in your circumstances today."),
+        ("kind-self-talk", "Practising kindness", "self compassion criticism failure shame kindness",
+         "Notice when you are speaking harshly to yourself. Try the language you would use to encourage someone else going through the same experience."),
+    ), publication_date="2020-04-29"),
+    *group("NHS: Work-related stress", "https://www.nhs.uk/every-mind-matters/lifes-challenges/work-related-stress/", (
+        ("work-priorities", "Clarifying workload priorities", "work manager deadlines workload boss competing pressure",
+         "When deadlines compete, tell your manager what is already on your list and ask them to agree which tasks take priority."),
+        ("work-support", "Getting help at work", "workplace colleague manager hr support burnout",
+         "Choose a trusted colleague, manager or HR contact and bring a concrete example of what has become difficult at work."),
+        ("work-boundaries", "Setting limits around work", "work overtime after hours boundaries availability emails",
+         "Where your role permits, agree a boundary around availability so work messages do not take over your time off."),
+        ("work-breaks", "Taking breaks during the workday", "desk work breaks lunch exhaustion fatigue",
+         "Plan a short pause away from your workstation, such as stepping outside during lunch if that is feasible."),
+        ("work-assumptions", "Checking assumptions about work", "work criticism failure assumptions colleagues feedback",
+         "Before treating a worry about a colleague's reaction as settled, consider another plausible explanation or ask for feedback."),
+    ), NHS_ATTRIBUTION),
+    *group("NHS: Student stress", "https://www.nhs.uk/mental-health/children-and-young-adults/help-for-teenagers-young-adults-and-students/student-stress-self-help-tips/", (
+        ("student-stressors", "Identifying student stressors", "student college exams money housing pressure university",
+         "Name what is adding pressure at college or university. Coursework, money, housing and relationships can need different kinds of help."),
+        ("student-support", "Using student support", "student university counselling tutor exam support campus",
+         "Ask your institution what student wellbeing or counselling support is available if the demands of studying are hard to manage alone."),
+        ("student-routine", "Protecting basic routines while studying", "study revision student routine meals sleep exams",
+         "Plan study time alongside regular meals, movement and enough time for sleep, especially when coursework is busy."),
+    ), NHS_ATTRIBUTION),
+    *group("Centre for Clinical Interventions: Perfectionism", "https://www.cci.health.wa.gov.au/Resources/For-Clinicians/Perfectionism", (
+        ("perfectionism-checking", "Testing repeated checking", "perfectionism checking redo reread mistakes flawless",
+         "For a low-stakes task, choose a reasonable number of checks in advance. Compare what you feared would happen with what actually happened."),
+        ("perfectionism-start", "Starting despite perfectionism", "perfect perfectionism avoid starting failure delay",
+         "Try beginning an ordinary task without preparing every detail. Observe how the work goes when the first attempt can be rough."),
+        ("perfectionism-costs", "Weighing the costs of standards", "perfectionism standards expectations rigid achievement pressure",
+         "Look at one demanding standard and write down what it helps you do and what it costs. Consider a more flexible version for everyday tasks."),
+        ("achievement-identity", "Broadening how you value yourself", "achievement identity performance self worth perfectionism",
+         "List roles, interests or qualities that matter to you outside achievement. Make some time for one of those areas this week."),
+    )),
+    *group("Oxford Health NHS: De-procrastination", "https://oxfordhealth.nhs.uk/mindset/skills/de-procrastination/", (
+        ("five-minute-start", "Trying a five-minute start", "procrastination delay put off avoid task start",
+         "Choose one thing you have been putting off and give it five minutes. At the end, decide whether to continue or schedule another short block."),
+        ("task-breakdown", "Breaking a project into parts", "procrastination big project steps breakdown overwhelming",
+         "Split a large project into concrete pieces. Put only the earliest action on your immediate to-do list."),
+    )),
+    *group("NHS: Problem solving", "https://www.nhs.uk/every-mind-matters/mental-wellbeing-tips/self-help-cbt-techniques/problem-solving/", (
+        ("practical-worry", "Sorting worries by what you can act on", "worry hypothetical practical problem control future",
+         "Ask whether there is a practical step you can take about a worry today. Put your planning time into those worries that have a concrete next step."),
+        ("compare-solutions", "Comparing possible responses", "problem solutions brainstorm options stuck choice",
+         "Write down several responses to one specific problem. Compare how feasible they are before choosing one to try."),
+        ("make-action-plan", "Putting a decision on the calendar", "plan scheduled goal action when where follow through",
+         "Turn an idea into a specific plan by deciding what you will do, where and when. Check afterwards whether it helped."),
+    ), NHS_ATTRIBUTION),
+    *group("NHS: Staying on top of things", "https://www.nhs.uk/every-mind-matters/mental-wellbeing-tips/self-help-cbt-techniques/staying-on-top-of-things/", (
+        ("early-warning-signs", "Noticing early warning signs", "warning signs relapse stress exhaustion slipping routine",
+         "Note personal signs that you are under strain, such as dropping usual routines. Decide what support or action you would try if those signs return."),
+        ("wellbeing-toolkit", "Keeping a list of what helps", "coping toolkit wellbeing checkin reflection difficult days",
+         "Write down a few strategies and sources of support that have helped before. Keep the list somewhere easy to find when you have a difficult day."),
+    ), NHS_ATTRIBUTION),
+    *group("NHS: Fall asleep faster and sleep better", "https://www.nhs.uk/every-mind-matters/mental-wellbeing-tips/how-to-fall-asleep-faster-and-sleep-better/", (
+        ("bedtime-space", "Adjusting the bedroom environment", "bedroom sleep light noise cool dark room",
+         "Try making your room darker, quieter or more comfortable. Change one thing at a time to see what suits you."),
+        ("awake-in-bed", "Taking a break from trying to sleep", "sleep insomnia lying awake toss turning force",
+         "If lying in bed awake is becoming frustrating, move somewhere comfortable for a quiet activity and return when you feel sleepier."),
+        ("sleep-caffeine", "Reviewing caffeine before bed", "coffee caffeine energy drinks sleep late bedtime",
+         "If you suspect caffeine is affecting sleep, try moving caffeinated drinks earlier and notice whether it makes a difference."),
+        ("sleep-worry-list", "Writing down tomorrow's concerns", "bed sleep racing thoughts list tasks worrying nighttime",
+         "Write down tomorrow's tasks or worries before settling for the night, so you have a place to come back to them in the morning."),
+        ("sleep-device-routine", "Allowing time away from devices", "phone screens scrolling television sleep bedtime",
+         "Try a device-free wind-down with a quiet substitute you enjoy, such as reading or listening to calm audio."),
+        ("daytime-movement-sleep", "Being active during the day", "exercise movement sleep daytime activity rest",
+         "Consider comfortable regular activity during the day. Notice whether the timing affects how easily you wind down."),
+    ), NHS_ATTRIBUTION),
+    *group("NHS: Maintaining healthy relationships", "https://www.nhs.uk/every-mind-matters/lifes-challenges/maintaining-healthy-relationships-and-mental-wellbeing/", (
+        ("listen-actively", "Checking your understanding", "listen listening misunderstanding communication conversation arguments",
+         "Give the other person time to finish, then briefly say what you heard and check whether you understood."),
+        ("pause-conflict", "Pausing an escalating discussion", "conflict argument heated partner pause anger disagreement",
+         "If the discussion is getting heated and you feel safe, agree to pause and return when you both have more space to listen."),
+        ("relationship-boundaries", "Communicating relationship boundaries", "boundary boundaries relationship overwhelmed say no needs",
+         "Say plainly what you can offer and what you need time or space for. Make room to hear the other person's needs as well."),
+    ), NHS_ATTRIBUTION),
+    *group("NHS: Raising low self-esteem", "https://www.nhs.uk/mental-health/self-help/tips-and-support/raise-low-self-esteem/", (
+        ("recognise-strengths", "Keeping a record of strengths", "confidence strengths good qualities esteem achievements",
+         "Write down a few qualities or things you do well, with a concrete example for each. Revisit the list when self-criticism takes over."),
+        ("confidence-challenge", "Trying a manageable challenge", "confidence avoidance challenge afraid new small success",
+         "Pick a small challenge you would normally avoid because of self-doubt. Choose something achievable and recognise the effort of trying it."),
+        ("assertive-no", "Practising saying no", "assertive assertiveness refuse people pleasing requests self esteem",
+         "Practise giving a clear, courteous no to a small request you do not have the time or energy to take on."),
+    ), NHS_ATTRIBUTION),
+    *group("NHS: What is mindfulness?", "https://www.nhs.uk/every-mind-matters/mental-wellbeing-tips/what-is-mindfulness/", (
+        ("mindful-routine", "Bringing attention to a routine activity", "mindful mindfulness eating walking ordinary senses attention",
+         "During a familiar activity, notice sensory details you usually miss. If your mind wanders, gently return to those details."),
+        ("mindful-noticing", "Observing mental activity", "mindfulness thoughts meditation distracted judgement",
+         "Notice thoughts as they pass through awareness. If you get caught up in one, return to whatever you chose as your focus."),
+    ), NHS_ATTRIBUTION),
+    *group("WHO: Social connection", "https://www.who.int/news-room/questions-and-answers/item/social-connection", (
+        ("connection-community", "Finding repeated contact in the community", "lonely volunteer club community belonging group isolated",
+         "Explore a local group, volunteering opportunity or shared activity that could let you see familiar people regularly."),
+        ("connection-quality", "Considering quality of contact", "loneliness crowded alone closeness meaningful social friendship",
+         "If you feel lonely despite frequent contact, consider the kind of connection you miss and whether there is someone you can speak to more openly."),
+    )),
+    *group("NIMH: Caring for your mental health", NIMH, (
+        ("schedule-restoration", "Making time for restorative activities", "exhausted recovery relaxing hobby unwind overwhelmed coping",
+         "Put a small enjoyable or relaxing activity into your day, such as music or time outdoors, and notice what feels restorative for you."),
+        ("notice-positives", "Recording a specific positive experience", "gratitude positives reflection focus journal coping",
+         "Notice one concrete thing that went well today or that you appreciate. Record it briefly if you would like to revisit it."),
+        ("support-request", "Making a specific request for help", "support help trusted friend family talk reach out",
+         "Reach out to someone you trust with a specific request, such as listening for a few minutes or helping with one practical task."),
+        ("prioritise-and-defer", "Deferring a non-urgent demand", "overloaded priorities demands defer stress say no",
+         "When your list feels impossible, decide what genuinely needs doing now and consciously defer one item that can wait."),
+    )),
+    *group("CDC: Adult Activity: An Overview", "https://www.cdc.gov/physical-activity-basics/guidelines/adults.html", (
+        ("activity-short-blocks", "Dividing movement into short blocks", "exercise activity blocks chunks minutes busy schedule",
+         "Fit activity into shorter blocks if one long session is impractical. Start with the time and ability you have."),
+        ("activity-intensity", "Using conversation to gauge intensity", "exercise intensity moderate talk sing aerobic brisk",
+         "During moderate activity many people can talk but would struggle to sing. Choose a pace that feels appropriate for you."),
+        ("activity-sitting", "Moving more and sitting less", "sitting sedentary movement inactive break exercise",
+         "Look for realistic moments to swap some sitting for movement you can do comfortably."),
+    )),
+    *group("Lally et al.: How are habits formed?", "https://doi.org/10.1002/ejsp.674", (
+        ("habit-missed-day", "Returning after a missed opportunity", "habit missed streak skipped setback routine consistency",
+         "If you miss a chance to repeat your new habit, resume at the next regular cue instead of abandoning it."),
+        ("habit-formation-pace", "Expecting individual variation", "habit formation how long days automatic timeline",
+         "People and behaviours vary in how quickly an action starts to feel automatic. Use repetition as feedback without setting a fixed deadline."),
+    ), publication_date="2010"),
+    *group("University Hospitals Dorset NHS: Protecting your wellbeing online",
+           "https://www.uhd.nhs.uk/uploads/wellbeing/wellbeing_guide_for_staff_2025-26_updated.pdf#page=12", (
+        ("online-social-comparison", "Putting curated posts in perspective", "social comparison social media idealised posts self esteem confidence",
+         "When looking at someone else's highlights makes you judge your own life, pause to consider what the post leaves out. Notice whether taking a break from that feed changes how you feel."),
+    )),
+)

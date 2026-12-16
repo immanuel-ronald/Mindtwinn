@@ -165,6 +165,16 @@ export function App() {
 
   const firstName = user.full_name.split(" ")[0];
 
+  async function signOut() {
+    try {
+      await api.signOut();
+    } catch (error) {
+      window.alert("You were signed out locally. The server could not confirm that this session was revoked.");
+    } finally {
+      setUser(null);
+    }
+  }
+
   return (
     <div className="app-shell">
       <aside>
@@ -192,10 +202,7 @@ export function App() {
         </div>
         <button
           className="profile"
-          onClick={() => {
-            api.logout();
-            setUser(null);
-          }}
+          onClick={() => { void signOut(); }}
           title="Sign out"
         >
           <div className="avatar">{firstName[0]?.toUpperCase() || "U"}</div>
@@ -261,7 +268,7 @@ export function App() {
         {view === "goals" && <GoalsView goals={goals} refresh={refresh} />}
         {view === "reports" && <WellbeingReports />}
         {view === "companion" && <Companion />}
-        {view === "settings" && <Settings user={user} refresh={refresh} onSignOut={() => { api.logout(); setUser(null); }} />}
+        {view === "settings" && <Settings user={user} refresh={refresh} onSignOut={() => { void signOut(); }} />}
       </main>
     </div>
   );
@@ -1567,6 +1574,43 @@ function Twin({
           </div>
         </div>
       </Panel>
+
+      {Boolean(calculated?.baseline_comparisons?.length) && (
+        <Panel title="Compared with your personal baseline">
+          <p className="muted">The last 14 days compared with the preceding 28 days.</p>
+          <div className="relationship-grid">
+            {calculated?.baseline_comparisons?.map(item => (
+              <div className="relationship-card" key={item.label}>
+                <strong>{item.label}</strong>
+                <p>{item.change == null
+                  ? `More logged days needed (${item.recent_days} recent, ${item.baseline_days} baseline).`
+                  : `${item.recent_average} recently vs. ${item.baseline_average} at baseline (${item.recent_days} and ${item.baseline_days} logged days).`}</p>
+              </div>
+            ))}
+          </div>
+        </Panel>
+      )}
+
+      {Boolean(profile?.analytics_windows?.length) && (
+        <Panel title="Wellness by time period">
+          {profile?.analytics_windows?.map(window => (
+            <details key={window.current.days}>
+              <summary>{window.current.days} days ({window.current.start} to {window.current.end})</summary>
+              <p className="muted">Compared with {window.previous.start} to {window.previous.end}.</p>
+              <dl>{Object.entries(window.current.findings).map(([metric, finding]) => (
+                <div key={metric}>
+                  <dt>{metric.replace(/_/g, " ")}</dt>
+                  <dd>{Array.isArray(finding.value) ? finding.value.join(", ") || "No recurring labels" : finding.value ?? "Insufficient data"}
+                    {" · "}{finding.observations} recorded days ({Math.round(finding.coverage * 100)}%)
+                    {window.changes[metric] != null && ` · change ${window.changes[metric]}`}
+                    <p className="muted">{finding.interpretation} {finding.limitations}</p>
+                  </dd>
+                </div>
+              ))}</dl>
+            </details>
+          ))}
+        </Panel>
+      )}
 
       <Panel title="Cross-Dimension Statistical Associations (Pearson r)">
         <p className="muted" style={{ margin: "0 0 14px", fontSize: "12px" }}>

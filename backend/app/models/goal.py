@@ -25,3 +25,13 @@ class Goal(Base):
     updated_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 
     user = relationship("User", backref="goals")
+
+class GoalProgressEntry(Base):
+    __tablename__ = "goal_progress_entries"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    goal_id = Column(UUID(as_uuid=True), ForeignKey("goals.id", ondelete="CASCADE"), nullable=False, index=True)
+    current_value = Column(Float, nullable=False)
+    target_value = Column(String(200), nullable=False)
+    is_completed = Column(Boolean, nullable=False)
+    recorded_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))

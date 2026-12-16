@@ -1,4 +1,11 @@
+from datetime import datetime, timedelta, timezone
+from uuid import uuid4
+
+from sqlalchemy import update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from app.config.settings import ACCESS_TOKEN_EXPIRE_MINUTES, REFRESH_TOKEN_EXPIRE_DAYS
+from app.models.intelligence import RevokedSession
 from app.models.user import User
 from app.schemas.user import UserCreate, UserLogin
 from app.repositories.user_repository import UserRepository
@@ -35,7 +42,7 @@ class AuthService:
         if not verify_password(login_data.password, user.password_hash):
             raise ValueError("Invalid email or password")
 
-        payload = {"sub": str(user.id), "email": user.email, "token_version": user.token_version}
+        payload = {"sub": str(user.id), "email": user.email, "token_version": user.token_version, "sid": str(uuid4())}
         access_token = create_access_token(payload)
         refresh_token = create_refresh_token(payload)
 
@@ -56,7 +63,12 @@ class AuthService:
         if not user or payload.get("token_version", 0) != user.token_version:
             raise ValueError("User not found")
 
+        sid = payload.get("sid")
+        if sid and db.get(RevokedSession, sid) is not None:
+            raise ValueError("Session revoked")
         token_data = {"sub": str(user.id), "email": user.email, "token_version": user.token_version}
+        if sid:
+            token_data["sid"] = sid
         new_access_token = create_access_token(token_data)
         new_refresh_token = create_refresh_token(token_data)
 
@@ -67,6 +79,25 @@ class AuthService:
         }
 
     @staticmethod
+    def revoke_session(db: Session, user: User, token: str):
+        sid = (decode_token(token) or {}).get("sid")
+        if not sid:
+            # Older clients shared one token version and have no individual session identifier.
+            db.execute(update(User).where(User.id == user.id).values(token_version=User.token_version + 1))
+        else:
+            now = datetime.now(timezone.utc)
+            lifetime = max(timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES), timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS))
+            db.query(RevokedSession).filter(RevokedSession.expires_at < now).delete()
+            try:
+                with db.begin_nested():
+                    db.add(RevokedSession(id=sid, user_id=user.id, expires_at=now + lifetime + timedelta(minutes=1)))
+                    db.flush()
+            except IntegrityError:
+                if db.get(RevokedSession, sid) is None:
+                    raise
+        db.commit()
+
+    @staticmethod
     def change_password(db: Session, user: User, current_password: str, new_password: str) -> dict:
         if not verify_password(current_password, user.password_hash):
             raise ValueError("Current password is incorrect")
@@ -74,7 +105,7 @@ class AuthService:
         user.token_version += 1
         db.commit()
         db.refresh(user)
-        payload = {"sub": str(user.id), "email": user.email, "token_version": user.token_version}
+        payload = {"sub": str(user.id), "email": user.email, "token_version": user.token_version, "sid": str(uuid4())}
         return {
             "access_token": create_access_token(payload),
             "token_type": "bearer",

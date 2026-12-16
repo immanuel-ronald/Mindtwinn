@@ -1,3 +1,4 @@
+from app.services.twin_windows import wellness_windows
 from datetime import datetime, timezone
 from uuid import UUID
 
@@ -176,13 +177,14 @@ class DigitalTwinService:
             snapshots=snapshot_dicts,
         )
         profile["snapshots"] = snapshot_dicts
+        profile["analytics_windows"] = wellness_windows(db, user.id)
         return profile
 
     @staticmethod
     def refresh_user_twin(db: Session, user_id: UUID, force: bool = False) -> DigitalTwin:
         twin = DigitalTwinRepository.get_or_create(db, user_id)
         current_metadata = twin.twin_metadata or {}
-        fingerprint = DigitalTwinService._compute_source_fingerprint(db, user_id)
+        fingerprint = "windows-1|" + datetime.now(timezone.utc).date().isoformat() + "|" + DigitalTwinService._compute_source_fingerprint(db, user_id)
         if not force and current_metadata.get("source_fingerprint") == fingerprint:
             return twin
 
@@ -251,6 +253,8 @@ class DigitalTwinService:
         if has_any_signal:
             snapshot = DigitalTwinSnapshot(
                 digital_twin_id=updated_twin.id,
+                algorithm_version="windows-1",
+                window_findings=wellness_windows(db, user_id),
                 user_id=user_id,
                 mood_score=updated_twin.mood_score,
                 stress_score=updated_twin.stress_score,

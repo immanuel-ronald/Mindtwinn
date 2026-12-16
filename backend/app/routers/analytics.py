@@ -147,13 +147,14 @@ def _report_range(period, start, end):
 
 @router.get("/report", summary="Build a personalised wellbeing report over inclusive UTC dates")
 def wellbeing_report(
+    include_journal_themes: bool = False,
     period: ReportPeriod = "weekly",
     start: date | None = None,
     end: date | None = None,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    return build_report(db, current_user.id, *_report_range(period, start, end))
+    return build_report(db, current_user.id, *_report_range(period, start, end), include_journal_themes=include_journal_themes)
 
 
 @router.post("/report/interpretation", summary="Interpret aggregate report statistics with explicit AI consent")

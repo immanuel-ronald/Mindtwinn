@@ -225,6 +225,7 @@ export interface CrossDimensionRelationship {
   pair: string;
   dimensions: [string, string];
   correlation: number | null;
+  paired_dates?: string[];
   sample_size: number;
   status: "insufficient_data" | "insufficient_variance" | "observed" | "weak_or_none";
   summary: string;
@@ -243,6 +244,15 @@ export interface DigitalTwinSnapshot {
 }
 
 export interface DigitalTwinProfile {
+  analytics_windows?: {
+    current: { start: string; end: string; days: number; findings: Record<string, {
+      value: number | string[] | null; observations: number; coverage: number;
+      interpretation: string; limitations: string;
+    }> };
+    previous: { start: string; end: string };
+    changes: Record<string, number>;
+  }[];
+
   user_name: string;
   state_summary: string;
   overall_sentiment_score: number;
@@ -292,6 +302,14 @@ export interface DigitalTwinProfile {
     goal_progress?: number;
     sentiment_trend: { average?: number; trend_direction: string };
     emotion_distribution: Record<string, number>;
+    baseline_comparisons?: Array<{
+      label: string;
+      recent_average: number | null;
+      baseline_average: number | null;
+      recent_days: number;
+      baseline_days: number;
+      change: number | null;
+    }>;
     relationships: CrossDimensionRelationship[];
     daily_series: DailySeriesItem[];
     historical_changes: Array<{ metric: string; previous?: number; current?: number; delta?: number }>;
@@ -336,10 +354,15 @@ export interface CompanionStatus {
 }
 
 export interface WellbeingReport {
+  overview: string;
+  goal_progression: { title: string; first: number; last: number; first_date: string; last_date: string; updates: number }[];
+  journal_themes: { label: string; entries: number }[];
+  associations: CrossDimensionRelationship[];
   start: string;
   end: string;
   statistics: {
     mood: { entries: number; mood_average: number | null; stress_average: number | null; energy_average: number | null };
+    emotions: { entries: number; labels: { label: string; entries: number }[] };
     journal: { entries: number; days_logged: number };
     sleep: { entries: number; hours_average: number | null; quality_average: number | null };
     habits: { entries: number; completed: number; by_habit: { name: string; logs: number; completed: number }[] };

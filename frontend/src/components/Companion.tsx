@@ -1,6 +1,7 @@
-import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, KeyboardEvent, ReactNode, useEffect, useRef, useState } from "react";
 import { api } from "../api/client";
 import { CompanionConversation, CompanionMessage } from "../types";
+import { CompanionMemoryPanel } from "./CompanionMemoryPanel";
 import "./Companion.css";
 
 interface SpeechRecognitionResultEvent extends Event {
@@ -35,17 +36,67 @@ const errorText = (error: unknown) => error instanceof Error ? error.message : "
 
 const PAGE_SIZE = 40;
 
+const replyHeading = /^#{1,6}\s+(.+?)\s*#*$/;
+const replyListItem = /^(?:([-+*•])|(\d+)[.)])\s+(.+)$/;
+const replyDivider = /^(?:-{2,}|\*{3,}|_{3,})$/;
+
+function replyInline(text: string) {
+  return text.split(/(\*\*[^*\n]+\*\*|__[^_\n]+__|\*[^*\n]+\*|`[^`\n]+`)/g).map((part, index) => {
+    if (index % 2 === 0) return part;
+    if (part.startsWith("**") || part.startsWith("__")) return <strong key={index}>{part.slice(2, -2)}</strong>;
+    if (part.startsWith("`")) return <code key={index}>{part.slice(1, -1)}</code>;
+    return <em key={index}>{part.slice(1, -1)}</em>;
+  });
+}
+
+function replyBlocks(content: string): ReactNode[] {
+  const blocks: ReactNode[] = [];
+  const lines = content.split("\n").map(line => line.trim());
+  let index = 0;
+  while (index < lines.length) {
+    const start = index;
+    const line = lines[index++];
+    if (!line) continue;
+    const heading = line.match(replyHeading);
+    const firstItem = line.match(replyListItem);
+    if (heading) {
+      blocks.push(<h3 key={start}>{replyInline(heading[1])}</h3>);
+    } else if (firstItem) {
+      const ordered = Boolean(firstItem[2]);
+      const items = [firstItem[3]];
+      while (index < lines.length) {
+        const next = lines[index].match(replyListItem);
+        if (!next || Boolean(next[2]) !== ordered) break;
+        items.push(next[3]);
+        index++;
+      }
+      const children = items.map((item, offset) => <li key={offset}>{replyInline(item)}</li>);
+      blocks.push(ordered ? <ol key={start} start={Number(firstItem[2])}>{children}</ol> : <ul key={start}>{children}</ul>);
+    } else if (replyDivider.test(line)) {
+      blocks.push(<hr key={start} />);
+    } else {
+      const paragraph = [line];
+      while (index < lines.length && lines[index] && !replyHeading.test(lines[index])
+        && !replyListItem.test(lines[index]) && !replyDivider.test(lines[index])) {
+        paragraph.push(lines[index++]);
+      }
+      blocks.push(<p key={start}>{replyInline(paragraph.join("\n"))}</p>);
+    }
+  }
+  return blocks;
+}
+
 function MessageContent({ message }: { message: CompanionMessage }) {
   if (message.role !== "assistant") return <p>{message.content}</p>;
-  const [body, references] = message.content.split("\n\nSources\n", 2);
-  return <><p>{body}</p>{references && <ul aria-label="Sources">
+  const [body, references] = message.content.replace(/\r\n/g, "\n").split("\n\nSources\n", 2);
+  return <div className="companion-reply">{replyBlocks(body)}{references && <ul aria-label="Sources">
     {references.split("\n").map(line => {
       const [title, url, attribution] = line.split(" | ");
       return url && /^https:\/\//.test(url)
         ? <li key={line}><a href={url} target="_blank" rel="noreferrer">{title}</a>{attribution && <small> {attribution}</small>}</li>
         : <li key={line}>{line}</li>;
     })}
-  </ul>}</>;
+  </ul>}</div>;
 }
 
 export function Companion() {
@@ -53,10 +104,11 @@ export function Companion() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [messages, setMessages] = useState<CompanionMessage[]>([]);
   const [draft, setDraft] = useState("");
-  const [consent, setConsent] = useState(false);
+  const [consentedConversations, setConsentedConversations] = useState<Set<string>>(() => new Set());
   const [includeContext, setIncludeContext] = useState(false);
   const [memoryEnabled, setMemoryEnabled] = useState(false);
   const [includeMemory, setIncludeMemory] = useState(false);
+  const [memoryClears, setMemoryClears] = useState(0);
   const [savingMemory, setSavingMemory] = useState(false);
   const [hasOlder, setHasOlder] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -67,6 +119,7 @@ export function Companion() {
   const [error, setError] = useState("");
   const [saveNotice, setSaveNotice] = useState("");
   const recognition = useRef<SpeechRecognitionInstance | null>(null);
+  const consent = selectedId !== null && consentedConversations.has(selectedId);
   const selectedConversation = conversations.find(item => item.id === selectedId) || null;
 
   useEffect(() => {
@@ -105,7 +158,6 @@ export function Companion() {
     setSelectedId(conversationId);
     setMessages([]);
     setDraft("");
-    setConsent(false);
     setIncludeContext(false);
     setIncludeMemory(false);
     setHasOlder(false);
@@ -138,12 +190,16 @@ export function Companion() {
   };
 
   const changeMemory = async (enable: boolean, clear = false) => {
-    if (clear && !window.confirm("Clear Companion memory? Existing wellness records and chats stay in your account, but prior records are excluded from future wellness memory.")) return;
+    if (clear && !window.confirm("Clear Companion memory? This deletes your memory notes and excludes older records from AI recall. Your saved journal, wellness records, and conversations remain available to you.")) return;
     setSavingMemory(true);
     setError("");
     try {
-      if (clear) await api.clearCompanionMemory();
-      else await api.setCompanionMemory(enable);
+      if (clear) {
+        await api.clearCompanionMemory();
+        setMemoryClears(current => current + 1);
+      } else {
+        await api.setCompanionMemory(enable);
+      }
       setMemoryEnabled(enable);
       setIncludeMemory(false);
     } catch (failure) {
@@ -161,7 +217,6 @@ export function Companion() {
       setSelectedId(conversation.id);
       setMessages([]);
       setDraft("");
-      setConsent(false);
       setIncludeContext(false);
       setIncludeMemory(false);
       setHasOlder(false);
@@ -170,11 +225,21 @@ export function Companion() {
     }
   };
 
+  const setConversationConsent = (conversationId: string, allowed: boolean) => {
+    setConsentedConversations(current => {
+      const next = new Set(current);
+      if (allowed) next.add(conversationId);
+      else next.delete(conversationId);
+      return next;
+    });
+  };
+
   const deleteConversation = async () => {
     if (!selectedConversation || !window.confirm("Delete this conversation and all of its messages?")) return;
     const removedId = selectedConversation.id;
     try {
       await api.deleteCompanionConversation(removedId);
+      setConversationConsent(removedId, false);
       const remaining = conversations.filter(item => item.id !== removedId);
       setConversations(remaining);
       setMessages([]);
@@ -210,7 +275,7 @@ export function Companion() {
     const content = draft.trim();
     if (!selectedId || !content || sending) return;
     if (!consent) {
-      setError("Please consent to AI processing before sending this message.");
+      setError("Allow AI replies for this conversation before sending a message.");
       return;
     }
     setSending(true);
@@ -227,7 +292,6 @@ export function Companion() {
         ? { ...item, title: item.title === "New conversation" ? content.slice(0, 157) + (content.length > 160 ? "..." : "" ) : item.title, updated_at: result.assistant_message.created_at }
         : item));
       setDraft("");
-      setConsent(false);
       setIncludeContext(false);
       setIncludeMemory(false);
     } catch (sendError) {
@@ -302,10 +366,11 @@ export function Companion() {
           {messages.map(message => <article className={`chat-message ${message.role}`} key={message.id}><span>{message.role === "user" ? "You" : "MindTwinn Companion"}{message.context_shared && <small> · selected context shared</small>}</span><MessageContent message={message} /></article>)}
           {sending && <div className="companion-loading" role="status"><span className="loading-dot" /> Companion is thinking…</div>}
         </div>
+        <CompanionMemoryPanel key={memoryClears} enabled={memoryEnabled} />
         <form className="companion-composer" onSubmit={event => void sendMessage(event)}>
           {error && <div className="companion-error" role="alert"><span>{error}</span><button type="button" onClick={() => void sendMessage()} disabled={sending || !draft.trim() || !consent}>Retry</button></div>}
           <div className="consent-options">
-            <label><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} /><span>I consent to sending this message to the configured AI provider.</span></label>
+            <label><input type="checkbox" checked={consent} onChange={event => setConversationConsent(selectedConversation.id, event.target.checked)} /><span>Allow AI replies in this conversation while Companion is open.</span></label>
             <label><input type="checkbox" checked={includeContext} onChange={event => setIncludeContext(event.target.checked)} /><span>Include a limited selection of my wellness records for context.</span></label>
           </div>
           <div className="consent-options">
@@ -313,7 +378,7 @@ export function Companion() {
             {memoryEnabled && <label><input type="checkbox" checked={includeMemory} onChange={event => setIncludeMemory(event.target.checked)} /><span>Include relevant historical records and prior chats with this message.</span></label>}
             <button type="button" className="save-conversation" disabled={savingMemory || sending} onClick={() => void changeMemory(false, true)}>Clear memory</button>
           </div>
-          <div className="provider-disclosure">Messages and recent turns from this chat go to the configured AI provider. Sharing wellness records or prior chats is optional.</div>
+          <div className="provider-disclosure">Your messages and recent turns go to the configured AI provider. Uncheck AI replies to revoke permission. Wellness records and prior chats are optional for each message.</div>
           <div className="input-row">
             <button type="button" className={`voice-button${listening ? " listening" : ""}`} onClick={toggleVoice} aria-label={listening ? "Stop voice input" : "Start voice input"} title={SpeechRecognitionAPI ? "Voice input" : "Voice input unavailable in this browser"} disabled={!SpeechRecognitionAPI || sending}>{listening ? "■" : "◉"}</button>
             <textarea value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={handleInputKeyDown} maxLength={4000} rows={2} aria-label="Write a message" placeholder="Write what is on your mind…" disabled={!selectedId || sending} />

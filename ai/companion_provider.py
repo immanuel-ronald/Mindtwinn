@@ -37,6 +37,12 @@ class AIProviderNotConfigured(AIProviderError):
     pass
 
 
+class AIProviderRateLimited(AIProviderError):
+    def __init__(self, retry_after: str | None):
+        super().__init__("The AI provider rate limit was reached.")
+        self.retry_after = retry_after if retry_after and retry_after.isascii() and retry_after.isdigit() and len(retry_after) <= 5 else None
+
+
 class AIProviderTimeout(AIProviderError):
     pass
 
@@ -81,6 +87,8 @@ class OpenAICompatibleProvider:
             with urlopen(request, timeout=self.timeout_seconds) as response:
                 payload = json.loads(response.read())
         except HTTPError as error:
+            if error.code == 429:
+                raise AIProviderRateLimited(error.headers.get("Retry-After") if error.headers else None) from error
             raise AIProviderError(f"The AI provider returned HTTP {error.code}.") from error
         except (TimeoutError, socket.timeout) as error:
             raise AIProviderTimeout("The AI provider timed out.") from error

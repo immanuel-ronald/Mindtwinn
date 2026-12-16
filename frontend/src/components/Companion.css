@@ -26,6 +26,12 @@
 .chat-message>span{display:block;margin-bottom:6px;color:var(--green);font:10px 'DM Mono',monospace}
 .chat-message>span small{color:var(--muted);font-size:9px}
 .chat-message p{margin:0;font-size:13px;line-height:1.65;white-space:pre-wrap}
+.companion-reply{display:grid;gap:.65em;font-size:13px;line-height:1.65}
+.companion-reply h3{margin:.2em 0 0;font:inherit;font-weight:700;color:var(--green)}
+.companion-reply ul,.companion-reply ol{margin:0;padding-inline-start:1.35em}
+.companion-reply li+li{margin-top:.25em}
+.companion-reply hr{width:100%;margin:.15em 0;border:0;border-top:1px solid var(--line)}
+.companion-reply a{color:var(--green);text-decoration:underline}
 .companion-composer{padding:14px 18px 12px;border-top:1px solid var(--line);background:#fbfaf5}
 .consent-options{display:grid;gap:8px;margin:0 0 8px}
 .consent-options label{display:flex;align-items:flex-start;gap:8px;color:#52645b;font-size:11px;line-height:1.45}
@@ -50,3 +56,7 @@
 .companion-header-actions{display:flex;align-items:center;gap:8px}.save-conversation{padding:8px 10px;border:1px solid #cbd5cb;border-radius:6px;background:transparent;color:var(--green);cursor:pointer;font:600 11px Manrope}.save-conversation:hover:not(:disabled){background:#dfe9d9}.save-conversation:disabled{opacity:.45;cursor:not-allowed}.save-notice{display:flex;justify-content:space-between;align-items:center;padding:8px 18px;background:#e7f1e2;color:#315d45;font-size:11px}.save-notice button{border:0;background:transparent;color:inherit;font-size:17px;cursor:pointer}
 @media(max-width:1000px){.companion-layout{grid-template-columns:220px minmax(0,1fr);min-height:calc(100vh - 150px)}.companion-messages{padding:18px}}
 @media(max-width:680px){.companion-layout{grid-template-columns:1fr;min-height:calc(100vh - 170px)}.companion-sidebar{max-height:190px;border-right:0;border-bottom:1px solid var(--line)}.companion-sidebar-head{padding:11px 13px}.conversation-list{display:flex;align-items:stretch;overflow-x:auto;overflow-y:hidden}.conversation-choice{flex:0 0 175px;align-self:stretch}.conversation-empty{flex:none}.companion-main{min-height:60vh}.companion-header{padding:14px}.companion-messages{min-height:180px;padding:14px}.chat-message{max-width:92%}.companion-composer{padding:12px}.composer-foot{font-size:8px}.provider-disclosure{font-size:9px}}
+.companion-memory-panel { padding: 0.5rem 1rem; font-size: 0.8rem; }
+.companion-memory-panel summary { color: var(--green); cursor: pointer; }
+.companion-memory-panel form { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: flex-end; margin: 0.5rem 0; }
+.companion-memory-panel label { display: flex; flex-direction: column; gap: 0.25rem; }

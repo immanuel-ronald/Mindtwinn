@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, status
+from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
 from app.auth.dependencies import get_current_user
@@ -9,8 +10,9 @@ from app.models.activity import ActivityEntry
 from app.models.companion import CompanionConversation, CompanionMessage
 from app.models.digital_twin import DigitalTwin, DigitalTwinSnapshot
 from app.models.emotion import EmotionEntry
-from app.models.goal import Goal
+from app.models.goal import Goal, GoalProgressEntry
 from app.models.habit import Habit, HabitLog
+from app.models.intelligence import CompanionMemoryNote
 from app.models.insight import Insight
 from app.models.journal import JournalEntry
 from app.models.mood import MoodEntry
@@ -142,6 +144,15 @@ def export_my_data(current_user: User = Depends(get_current_user), db: Session =
         ],
         "insights": [{"title": i.title, "description": i.description, "category": i.category, "confidence": i.confidence} for i in insights],
         "recommendations": [{"recommendation": r.recommendation, "reason": r.reason, "category": r.category, "priority": r.priority} for r in recommendations],
+        "goal_progress_history": [
+            {"goal_id": str(entry.goal_id), "current_value": entry.current_value, "target_value": entry.target_value,
+             "is_completed": entry.is_completed, "recorded_at": entry.recorded_at.isoformat()}
+            for entry in db.query(GoalProgressEntry).join(Goal).filter(Goal.user_id == uid).all()
+        ],
+        "companion_memory_notes": [
+            {"id": str(note.id), "content": note.content, "created_at": note.created_at.isoformat()}
+            for note in db.query(CompanionMemoryNote).filter_by(user_id=uid).all()
+        ],
         "companion_conversations": [
             {"id": str(c.id), "title": c.title, "created_at": c.created_at.isoformat()}
             for c in conversations
@@ -155,6 +166,7 @@ def export_my_data(current_user: User = Depends(get_current_user), db: Session =
 
 @router.delete("/me", status_code=status.HTTP_204_NO_CONTENT, summary="Delete the current user account")
 def delete_me(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    db.delete(current_user)
+    # Let the database cascade deletion instead of nulling required relationship keys.
+    db.execute(delete(User).where(User.id == current_user.id))
     db.commit()
     return None

@@ -60,6 +60,14 @@ class ApiClient {
     this.setTokens(null, null);
   }
 
+  async signOut(): Promise<void> {
+    try {
+      await this.request<void>("/auth/logout", { method: "POST" });
+    } finally {
+      this.logout();
+    }
+  }
+
   getToken(): string | null {
     return this.token;
   }
@@ -77,10 +85,11 @@ class ApiClient {
         body: JSON.stringify({ refresh_token: storedRefresh }),
       });
       if (!response.ok) {
-        this.setTokens(null, null);
+        if (localStorage.getItem("refresh_token") === storedRefresh) this.setTokens(null, null);
         return false;
       }
       const data = await response.json();
+      if (localStorage.getItem("refresh_token") !== storedRefresh) return false;
       if (data.access_token) {
         this.setTokens(data.access_token, data.refresh_token || storedRefresh);
         return true;
@@ -467,8 +476,26 @@ class ApiClient {
     await this.request<void>("/companion/memory", { method: "DELETE" });
   }
 
-  async getWellbeingReport(period: "weekly" | "monthly" | "custom", start: string, end: string): Promise<WellbeingReport> {
-    const query = new URLSearchParams({ period });
+  async listMemoryNotes(): Promise<{ id: string; content: string }[]> {
+    return this.request("/companion/memory/notes");
+  }
+
+  async saveMemoryNote(content: string, id?: string): Promise<{ id: string; content: string }> {
+    return this.request(id ? `/companion/memory/notes/${encodeURIComponent(id)}` : "/companion/memory/notes", {
+      method: id ? "PUT" : "POST", body: JSON.stringify({ content }),
+    });
+  }
+
+  async removeMemoryNote(id: string): Promise<void> {
+    await this.request<void>(`/companion/memory/notes/${encodeURIComponent(id)}`, { method: "DELETE" });
+  }
+
+  async inspectMemory(query: string): Promise<Array<Record<string, string | number | boolean | null>>> {
+    return this.request("/companion/memory/search", { method: "POST", body: JSON.stringify({ query }) });
+  }
+
+  async getWellbeingReport(period: "weekly" | "monthly" | "custom", start: string, end: string, includeJournalThemes = false): Promise<WellbeingReport> {
+    const query = new URLSearchParams({ period, include_journal_themes: String(includeJournalThemes) });
     if (period === "custom") {
       query.set("start", start);
       query.set("end", end);

@@ -1,11 +1,11 @@
 import time
 from collections import defaultdict, deque
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.orm import Session
 
 from app.config.settings import APP_ENV
-from app.auth.dependencies import get_current_user
+from app.auth.dependencies import get_current_user, oauth2_scheme
 from app.database.dependencies import get_db
 from app.models.user import User
 from app.schemas.password_reset import PasswordResetConfirm, PasswordResetRequest
@@ -106,6 +106,12 @@ def refresh_token(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail=str(e)
         )
+
+
+@router.post("/logout", status_code=204)
+def logout(token: str = Depends(oauth2_scheme), current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    AuthService.revoke_session(db, current_user, token)
+    return Response(status_code=204)
 
 
 @router.post("/change-password", response_model=Token)

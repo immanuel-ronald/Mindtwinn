@@ -2,29 +2,29 @@
 
 :root {
   font-family: Manrope, sans-serif;
-  color: #17221f;
-  background: #f4f3ef;
-  --ink: #17221f;
-  --muted: #697772;
-  --line: #dbe2dc;
-  --paper: #fffefa;
-  --green: #195843;
-  --green-dark: #123d2f;
-  --green-light: #e8f3ee;
-  --lime: #d9efbf;
-  --lime-dark: #82a85f;
-  --orange: #de6e3e;
-  --orange-light: #faece5;
-  --blue: #2c6e91;
-  --blue-light: #e7f2f8;
-  --purple: #6a4c93;
-  --purple-light: #f3edf9;
-  --radius: 8px;
-  --shadow: 0 1px 3px rgba(0,0,0,0.05);
+  color: #2a1e19;
+  background: #f5eee7;
+  --ink: #2a1e19;
+  --muted: #77685f;
+  --line: #e5d9cf;
+  --paper: #fffdf9;
+  --green: #493126;
+  --green-dark: #332119;
+  --green-light: #f2e8de;
+  --lime: #ead2ae;
+  --lime-dark: #b68b5b;
+  --orange: #b97851;
+  --orange-light: #f7e9df;
+  --blue: #675a52;
+  --blue-light: #f1eae4;
+  --purple: #75615a;
+  --purple-light: #f2eae4;
+  --radius: 10px;
+  --shadow: 0 3px 12px rgba(58, 38, 27, 0.06);
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; background: #f4f3ef; color: var(--ink); -webkit-font-smoothing: antialiased; }
+body { margin: 0; background: #f5eee7; color: var(--ink); -webkit-font-smoothing: antialiased; }
 button { font-family: inherit; }
 
 /* Shell Layout */
@@ -394,4 +394,100 @@ h2 { font-size: 24px; line-height: 1.2; letter-spacing: -0.6px; margin-bottom: 1
 
 @media (max-width: 600px) {
   .stats { grid-template-columns: 1fr; }
+}
+
+/* Coffee-inspired surfaces and a quiet, water-like ripple on feature panels. */
+body {
+  background:
+    radial-gradient(ellipse at 82% 4%, rgba(205, 166, 127, 0.12), transparent 34rem),
+    #f5eee7;
+}
+
+aside {
+  background: #1d1714;
+  color: #f0e8e1;
+  box-shadow: 8px 0 28px rgba(34, 22, 16, 0.1);
+}
+.brand span, .profile small, .side-note { color: #b5a397; }
+.mark { background: #ead2ae; color: #38241b; }
+nav button { color: #c4b5a9; }
+nav button i { color: #aa9280; }
+nav button:hover { background: #33251f; }
+nav button.active { background: #493126; }
+nav button.active i { color: #ead2ae; }
+.side-note, .profile { border-color: #3b2b23; }
+.avatar { background: #a96846; }
+
+.content { position: relative; }
+h1 { color: #271b16; }
+.eyebrow { color: #806955; }
+.hero-card, .twin-page .twin-intro, .auth-art {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #3d291f;
+}
+.hero-card::after, .twin-page .twin-intro::after, .auth-art::after {
+  position: absolute;
+  z-index: 0;
+  top: -44%;
+  right: -12%;
+  width: clamp(250px, 38vw, 460px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: repeating-radial-gradient(
+    circle,
+    transparent 0 18px,
+    rgba(255, 242, 224, 0.12) 19px 20px,
+    transparent 21px 38px
+  );
+  content: "";
+  opacity: 0.7;
+  pointer-events: none;
+  animation: water-ripple 20s ease-in-out infinite alternate;
+}
+.hero-card > *, .twin-page .twin-intro > *, .auth-art > * {
+  position: relative;
+  z-index: 1;
+}
+.hero-card .eyebrow, .twin-page .twin-intro .eyebrow { color: #d9b891; }
+.hero-card p, .twin-page .twin-intro p { color: #d8c9bc; }
+.hero-card .hero-meta { color: #d8c9bc; }
+.orb-card { background: #ead2ae; }
+.orb { border-color: #bd9a70; color: #493126; }
+.orb-card strong { color: #493126; }
+.panel, .stat, .companion-layout {
+  border-color: var(--line);
+  background-color: var(--paper);
+  box-shadow: var(--shadow);
+}
+.list-row, .metric-row, .insight-row { border-color: #f0e7e0; }
+.field input, .field textarea, .field select, .search input { background: #fffdf9; }
+.primary { background: #493126; }
+.primary:hover:not(:disabled) { background: #332119; }
+.secondary:hover { background: #f4ece5; }
+.tags span { color: #604431; background: #f2e5d7; }
+.badge.emerging { background: #f1e8df; color: #67503e; }
+.badge.established { background: #eee5d9; color: #5d4937; }
+.auth { background: #fffdf9; }
+.auth-art { background: #2a1e19; }
+.auth-art .eyebrow { color: #d0b596; }
+.auth-art em { color: #ead2ae; }
+.auth-art p { color: #e0d2c7; }
+.auth-art small { color: #bbaa9b; }
+.splash { background: #f5eee7; }
+.icon-button:hover { background: #f3e8dd; border-color: #d5bda7; }
+
+@keyframes water-ripple {
+  from { transform: scale(0.94) translate3d(0, 0, 0); }
+  to { transform: scale(1.08) translate3d(-12px, 10px, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

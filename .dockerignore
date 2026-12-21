@@ -5,6 +5,10 @@
 **/.env.*
 **/*.db
 **/*.db-*
+**/*.db.*
+**/*.sqlite*
+**/.venv*
+**/.model-cache
 **/__pycache__
 **/.pytest_cache
 **/*.py[cod]

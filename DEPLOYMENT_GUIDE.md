@@ -24,13 +24,20 @@ Deploy `frontend/` using the host's static-site workflow or the repository's Doc
 
 ## 3. Docker Compose local/staging stack
 
-From `deployment/`, create a private `.env` containing strong random `SECRET_KEY` and `POSTGRES_PASSWORD`, production HTTPS values for `CORS_ORIGINS`, `FRONTEND_BASE_URL`, and `VITE_API_URL`, and the SMTP settings above. The Compose file passes these values into the API and refuses unsafe fallback secrets. Then run:
+From `deployment/`, create a private `.env` containing strong random `SECRET_KEY` and `POSTGRES_PASSWORD`, production HTTPS values for `CORS_ORIGINS`, `FRONTEND_BASE_URL`, and `VITE_API_URL`, and the SMTP settings above. Generate the Compose database password with URL-safe characters because Compose interpolates it into a connection URL. Configure a TLS reverse proxy for both HTTPS origins. Then run:
 
 ```sh
-docker compose up --build
+docker compose config --quiet
+docker compose up --build --wait
 ```
 
-Compose exposes the frontend at port 8080 and API at port 8000 and persists PostgreSQL in a named volume. Back up the volume and restrict database exposure in production.
+Compose binds the frontend at port 8080 and API at port 8000 on loopback for a host reverse proxy. PostgreSQL is reachable on the Compose network and persists in a named volume.
+
+Set the build argument `ENABLE_LOCAL_EMBEDDINGS=true` on an AVX2-capable x86 host to install the pinned optional inference dependencies and verify the MiniLM assets during the image build. Compose reads the same flag from its environment. The image defaults to character retrieval. Verify the selected mode on staging before evaluating Companion recall.
+
+## Repository handoff
+
+Git tracks local SQLite databases, a backup, and SQLite sidecar files. The build context excludes these files. Before sharing the source or repository history, review these artifacts privately and prepare a source export with synthetic data only. Ignore rules cover future untracked database artifacts.
 
 ## 4. Release verification
 

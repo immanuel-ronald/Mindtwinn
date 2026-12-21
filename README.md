@@ -125,7 +125,7 @@ Copy-Item .env.example .env
 # 4. Start the Vite development server
 npm run dev
 ```
-The application will open at `http://localhost:5173`.
+The application will open at `http://localhost:5187`.
 
 ---
 
@@ -140,7 +140,7 @@ The application will open at `http://localhost:5173`.
 | `ALGORITHM` | JWT signing algorithm | `HS256` |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | Access token lifetime | `60` |
 | `REFRESH_TOKEN_EXPIRE_DAYS` | Refresh token lifetime | `7` |
-| `FRONTEND_BASE_URL` | Trusted origin used in password reset email links | `http://localhost:5173` |
+| `FRONTEND_BASE_URL` | Trusted origin used in password reset email links | `http://localhost:5187` |
 | `PASSWORD_RESET_EXPIRE_MINUTES` | Password reset link expiration | `30` |
 | `SMTP_HOST` | SMTP server host for sending password reset emails | `localhost` |
 | `SMTP_PORT` | SMTP port | `1025` (local mail catcher); `587` for STARTTLS in production |
@@ -148,7 +148,7 @@ The application will open at `http://localhost:5173`.
 | `SMTP_FROM_EMAIL` | Sender email address | `mindtwin@localhost` |
 | `SMTP_USE_SSL` / `SMTP_STARTTLS` | SMTP encryption mode | `false` / `false` for the local example; use exactly one secure mode in production |
 | `SMTP_TIMEOUT_SECONDS` | SMTP connection timeout | `15` |
-| `CORS_ORIGINS` | Permitted frontend origins | `http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173` |
+| `CORS_ORIGINS` | Permitted frontend origins | `http://localhost:3000,http://localhost:5187,http://127.0.0.1:5187` |
 | `AI_PROVIDER` | AI provider type | `openai-compatible` |
 | `AI_BASE_URL` | Provider chat completions URL | `https://api.openai.com/v1/chat/completions` |
 | `AI_MODEL` | AI model name | `gpt-4o-mini` |

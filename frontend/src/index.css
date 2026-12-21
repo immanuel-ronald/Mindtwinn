@@ -491,3 +491,24 @@ h1 { color: #271b16; }
     transition-duration: 0.01ms !important;
   }
 }
+
+.password-field { position: relative; }
+.field .password-field input { padding-inline-end: 50px; }
+.password-visibility {
+  position: absolute;
+  inset-inline-end: 3px;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #685749;
+  cursor: pointer;
+}
+.password-visibility:hover { background: #f3e8dd; color: #38241b; }
+.password-visibility:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }

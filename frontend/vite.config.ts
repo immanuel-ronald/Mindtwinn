@@ -6,7 +6,8 @@ export default defineConfig({
   plugins: [react()],
   root: path.resolve(__dirname),
   server: {
-    port: 3000,
+    port: 5187,
+    strictPort: true,
   },
 });
 

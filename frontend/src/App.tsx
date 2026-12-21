@@ -1,4 +1,4 @@
-import { FormEvent, ReactNode, useEffect, useState } from "react";
+import { FormEvent, ReactNode, useEffect, useId, useState } from "react";
 import { api } from "./api/client";
 import { Companion } from "./components/Companion";
 import { WellbeingReports } from "./components/WellbeingReports";
@@ -23,6 +23,7 @@ import {
   User,
 } from "./types";
 import "./index.css";
+import "./workspace.css";
 
 type View =
   | "dashboard"
@@ -55,6 +56,7 @@ const errorText = (error: unknown) =>
 export function App() {
   const [user, setUser] = useState<User | null>(null);
   const [view, setView] = useState<View>("dashboard");
+  const [theme, setTheme] = useState(() => localStorage.getItem("workspace-theme") === "dusk" ? "dusk" : "lagoon");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [dashboard, setDashboard] = useState<DashboardData | null>(null);
@@ -176,42 +178,38 @@ export function App() {
   }
 
   return (
-    <div className="app-shell">
-      <aside>
-        <div className="brand">
-          <div className="mark">M</div>
-          <div>
-            <strong>mindtwin</strong>
-            <span>personal wellness</span>
-          </div>
-        </div>
-        <nav>
-          {navigation.map(([key, label, icon]) => (
-            <button
-              className={view === key ? "active" : ""}
-              key={key}
-              onClick={() => setView(key)}
-            >
-              <i>{icon}</i>
-              {label}
+    <div className="app-shell workspace" data-theme={theme}>
+      <div className="workspace-bar">
+        <button className="workspace-brand" onClick={() => setView("dashboard")}>
+          <span className="workspace-mark" aria-hidden="true" /> MindTwinn
+        </button>
+        <nav className="workspace-nav" aria-label="Workspace">
+          {(["dashboard", "twin", "companion", "reports"] as View[]).map(key => (
+            <button key={key} aria-current={view === key ? "page" : undefined} onClick={() => setView(key)}>
+              {key === "dashboard" ? "Overview" : navigation.find(item => item[0] === key)?.[1]}
             </button>
           ))}
+          <details className="workspace-menu">
+            <summary>Track &amp; manage</summary>
+            <div>
+              {navigation.filter(([key]) => !["dashboard", "twin", "companion", "reports"].includes(key)).map(([key, label]) => (
+                <button key={key} aria-current={view === key ? "page" : undefined} onClick={event => {
+                  event.currentTarget.closest("details")?.removeAttribute("open");
+                  setView(key);
+                }}>{label}</button>
+              ))}
+            </div>
+          </details>
         </nav>
-        <div className="side-note">
-          <p>Small observations build lasting self-awareness.</p>
+        <div className="workspace-actions">
+          <button className="theme-switch" onClick={() => {
+            const next = theme === "lagoon" ? "dusk" : "lagoon";
+            setTheme(next);
+            localStorage.setItem("workspace-theme", next);
+          }} aria-label="Switch workspace theme">{theme === "lagoon" ? "Lagoon" : "Dusk"}</button>
+          <button onClick={() => void signOut()} title={user.full_name}>Sign out</button>
         </div>
-        <button
-          className="profile"
-          onClick={() => { void signOut(); }}
-          title="Sign out"
-        >
-          <div className="avatar">{firstName[0]?.toUpperCase() || "U"}</div>
-          <span>
-            {user.full_name}
-            <small>Sign out</small>
-          </span>
-        </button>
-      </aside>
+      </div>
 
       <main className="content">
         <header>
@@ -242,6 +240,30 @@ export function App() {
         </header>
 
         {error && <div className="alert">{error}</div>}
+
+        {view === "dashboard" && (
+          <section className="workspace-hero" aria-labelledby="workspace-title">
+            <div className="workspace-intro">
+              <h2 id="workspace-title">See how your days<br />connect.</h2>
+              <p>Explore the patterns in your sleep, mood and routines. Bring what you notice into a private conversation.</p>
+              <div className="workspace-ctas">
+                <button onClick={() => setView("twin")}>Explore your Twin <span aria-hidden="true">↗</span></button>
+                <button onClick={() => setView("companion")}>Open Companion <span aria-hidden="true">↗</span></button>
+              </div>
+            </div>
+            <div className="ripple-scene" onPointerMove={event => {
+              const bounds = event.currentTarget.getBoundingClientRect();
+              event.currentTarget.style.setProperty("--ripple-x", `${event.clientX - bounds.left}px`);
+              event.currentTarget.style.setProperty("--ripple-y", `${event.clientY - bounds.top}px`);
+            }}>
+              <div className="ripple-light" aria-hidden="true" />
+              <div className="ripple-orb" aria-hidden="true" />
+              <button className="ripple-chip chip-top" onClick={() => setView("mood")}>Mood</button>
+              <button className="ripple-chip chip-right" onClick={() => setView("sleep")}>Sleep</button>
+              <button className="ripple-chip chip-bottom" onClick={() => setView("habits")}>Routines</button>
+            </div>
+          </section>
+        )}
 
         {view === "dashboard" && (
           <Dashboard
@@ -387,7 +409,7 @@ function Auth({ error, onAuthenticated }: { error: string; onAuthenticated: () =
           <Field label="Email" type="email" value={email} onChange={setEmail} required />
         )}
         {(mode === "login" || mode === "register") && (
-          <Field label="Password" type="password" value={password} onChange={setPassword} required />
+          <Field key={mode} label="Password" type="password" value={password} onChange={setPassword} required />
         )}
         {mode === "reset-password" && (
           <>
@@ -462,17 +484,39 @@ function Field({
   required?: boolean;
   placeholder?: string;
 }) {
+  const id = useId();
+  const [visible, setVisible] = useState(false);
+  const isPassword = type === "password";
+
   return (
-    <label className="field">
-      <span>{label}</span>
-      <input
-        type={type}
-        value={value}
-        required={required}
-        placeholder={placeholder}
-        onChange={(event) => onChange(event.target.value)}
-      />
-    </label>
+    <div className="field">
+      <label htmlFor={id}><span>{label}</span></label>
+      <div className={isPassword ? "password-field" : undefined}>
+        <input
+          id={id}
+          type={isPassword && visible ? "text" : type}
+          value={value}
+          required={required}
+          placeholder={placeholder}
+          onChange={(event) => onChange(event.target.value)}
+        />
+        {isPassword && (
+          <button
+            type="button"
+            className="password-visibility"
+            aria-label={`${visible ? "Hide" : "Show"} ${label.toLowerCase()}`}
+            aria-controls={id}
+            onClick={() => setVisible(previous => !previous)}
+          >
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z" />
+              <circle cx="12" cy="12" r="2.5" />
+              {visible && <path d="m3 3 18 18" />}
+            </svg>
+          </button>
+        )}
+      </div>
+    </div>
   );
 }
 

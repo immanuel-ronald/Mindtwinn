@@ -2,6 +2,12 @@
 
 MindTwinn is prepared for a separately hosted FastAPI API, managed PostgreSQL database, and static React frontend. No public deployment or paid resource is created by this repository.
 
+## Local configuration
+
+Follow the [local setup in the README](README.md#4-local-setup-instructions). The backend and frontend each have their own environment file. Keep provider keys, database credentials, and SMTP credentials on the backend. Vite embeds `VITE_*` settings in the frontend build.
+
+Use a random signing secret. For PowerShell with Python installed, generate one with `python -c "import secrets; print(secrets.token_urlsafe(48))"`. For a managed PostgreSQL connection string, URL-encode special characters in credentials. Use the exact frontend origins in CORS and set the frontend origin separately for password reset links.
+
 ## 1. Provision PostgreSQL and backend
 
 Deploy the repository's `backend/Dockerfile` with the repository root as build context. Configure these backend secrets/environment values in the host dashboard:
@@ -42,6 +48,8 @@ Git tracks local SQLite databases, a backup, and SQLite sidecar files. The build
 ## 4. Release verification
 
 Run backend tests and Alembic migration checks, then `npm test` and `npm run build` from `frontend/`. Smoke-test signup/login, password reset delivery, CRUD and ownership isolation, `/health`, Twin analytics on sparse and populated records, and Companion status. Without `AI_API_KEY`, Companion provider calls are intentionally unavailable (503); other modules remain usable. Verify reset-email delivery with the configured SMTP account before relying on password recovery.
+
+For recovery verification, request a reset for a synthetic account at an inbox you control. Check the destination link, sign in with the new password, and confirm the link can only be used once. To verify persistence, restart the staging stack with its existing volume and confirm the synthetic records and conversations are still accessible.
 
 ## Operational notes
 

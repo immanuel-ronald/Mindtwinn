@@ -139,6 +139,41 @@ erDiagram
     users ||--o{ password_reset_tokens : requests
 ```
 
+The schema is managed by Alembic. Run `alembic upgrade head` from `backend/` before starting the API. UUID primary keys and JSON columns work with PostgreSQL and SQLite (SQLite stores JSON using its JSON-compatible text representation).
+
+### Table reference
+
+| Table | Purpose | Ownership and relationships |
+|---|---|---|
+| `users` | Account identity, password hash, token version, timezone, profile, wellness and notification preferences | Parent of all personal records; email is unique and indexed |
+| `mood_entries` | Mood, energy and stress scores, notes, tags, timestamp | Belongs to a user; user and timestamp indexed |
+| `emotion_entries` | Emotion label, intensity and note | Belongs to a user |
+| `journal_entries` | Reflection text, title, tags, sentiment analysis and privacy flag | Belongs to a user; optional mood link becomes null when that mood is removed |
+| `sleep_entries` | Duration, quality, bedtime, wake time, interruptions and note | Belongs to a user; user and creation time indexed |
+| `habits` | Habit definition, frequency, target and active state | Belongs to a user; parent of habit logs |
+| `habit_logs` | Completion state, date and note | Belongs to a user and habit; deleted with either parent |
+| `activity_entries` | Activity type, category, duration, intensity and occurrence time | Belongs to a user; user and occurrence time indexed |
+| `goals` | Goal definition, target/current values, dates and completion state | Belongs to a user |
+| `digital_twins` | Latest calculated wellness dimensions and metadata | One per user (unique user key) |
+| `digital_twin_snapshots` | Historical calculated wellness values and emotion distribution | Belongs to a user and Twin; indexed by Twin, user and timestamp |
+| `insights` | Generated, categorized observations and confidence | Belongs to a user |
+| `recommendations` | Suggested actions, rationale, category and priority | Belongs to a user |
+| `companion_conversations` | Conversation title and timestamps | Belongs to a user; parent of messages |
+| `companion_messages` | User/assistant message, provider consent and context-sharing flags | Belongs to user and conversation; role and content length constrained |
+| `password_reset_tokens` | Hashed, expiring, single-use reset token state | Belongs to a user; cascading deletion |
+| `goal_progress_entries` | Recorded changes to goal progress | Belongs to a goal |
+| `companion_memory_notes` | User-authored memory notes | Belongs to a user |
+| `personal_memory_vectors` | Vectors for consented personal records | Scoped to a user and source record |
+| `wellness_knowledge_indexes` | Versioned public knowledge index | Shared catalog with no personal records |
+| `revoked_sessions` | Revoked session identifiers and expiry | Belongs to a user |
+| `notifications` | User-specific notification content and read state | Belongs to a user |
+
+### Privacy and deletion
+
+Personal records include `user_id` and API repository/service queries scope reads and writes to the authenticated user. Foreign keys use cascading deletion for account-owned information; the optional journal-to-mood relationship uses `SET NULL`. Account deletion is permanent. Back up the production database before migrations and follow the hosting provider's backup and retention policy.
+
+See the [models](backend/app/models/) and [Alembic revisions](backend/alembic/versions/) for precise columns, constraints, and indexes.
+
 ## Advanced Companion and evaluation
 
 The public catalog lives in `ai/wellness_knowledge.py`. Each entry carries source and review metadata. A content fingerprint selects a PostgreSQL or SQLite index row with one passage per editorial paragraph. The retriever combines term overlap with local character n-gram vector similarity. The public corpus has its own index. Catalog updates build a new index on first use. Retrieval sends bounded passages with citation IDs, and the backend resolves those IDs to the catalog URLs.
@@ -151,7 +186,7 @@ The report engine computes UTC date-range statistics, prior-period comparisons, 
 
 Login issues a session ID shared by the access and refresh JWTs. Explicit logout revokes that session on the server. Legacy tokens without a session ID use the existing account token version for revocation. A failed revocation clears the browser credentials and tells the user that server-side revocation could not be confirmed.
 
-Run `alembic upgrade head` before starting this version. See [AI evaluation results](AI_EVALUATION.md) and the [deployment guide](DEPLOYMENT_GUIDE.md).
+Run `alembic upgrade head` before starting this version. See [AI evaluation results](AI_EVALUATION_REPORT.md) and the [deployment guide](DEPLOYMENT_GUIDE.md).
 
 ## Knowledge, personal memory, and versioned Twin windows
 

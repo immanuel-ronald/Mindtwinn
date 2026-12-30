@@ -105,3 +105,12 @@ Three synthetic checks exercised a saved bedtime preference with a requested sou
 Manual review of the three final visible responses across these checks found **1/1 emitted citation accurate** by exact passage and URL match and **0/3 replies containing a specific unsupported factual, personal or medical claim**. Before the stricter abstention rule, 1/3 visible replies in that smoke set contained claims outside the supplied evidence. Formatting or duplicate-reference rejections were counted separately from unsupported claims. The synthetic sample is too small to estimate general Groq reliability. Reported retrieval mapping accuracy is a separate measure.
 
 Verification passed **68 backend tests** and **6 frontend tests**. The backend suite covers mismatched claims with real source IDs, invented IDs, swapped metric values, unavailable periods, unsupported memories, referral preservation and explicit evidence abstention. No catalog expansion or provider change was needed.
+
+
+## Earlier verification · 11 December 2026
+
+The earlier run used isolated databases and synthetic profiles. Its coverage included independently calculated report and Twin averages, explicit historical lookup, editable memory notes, provider timeout and rate limiting, session revocation, and privacy controls on report tags. Goal history started with recorded updates. Earlier changes could not be reconstructed.
+
+The 42-day fixture yielded sleep and mood correlation of +1 and activity and mood correlation of −1 across nine paired activity dates. Constant sleep quality lacked sufficient variation for a correlation. These observations checked the calculations on deliberately clean synthetic inputs.
+
+That run recorded 46 backend tests and six frontend tests passing, a successful frontend production build, and successful SQLite and PostgreSQL migrations through `a91c6de24873`. The later results above cover the expanded retrieval system.

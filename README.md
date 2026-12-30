@@ -1,6 +1,6 @@
 # MindTwinn
 
-For setup, see [ENVIRONMENT_SETUP.md](ENVIRONMENT_SETUP.md); for hosted releases, see [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md). The persistence model is summarized in [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md), while [PROJECT_ARCHITECTURE.md](PROJECT_ARCHITECTURE.md), [API_DOCUMENTATION.md](API_DOCUMENTATION.md), and [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) describe the system and its verified state.
+Start with [local setup](#4-local-setup-instructions). The [deployment guide](DEPLOYMENT_GUIDE.md) covers private staging, the [architecture guide](PROJECT_ARCHITECTURE.md) explains the system and database, the [API guide](API_DOCUMENTATION.md) lists endpoints, and the [AI evaluation report](AI_EVALUATION_REPORT.md) records results and limitations.
 
 **AI-Powered Personal Wellness Monitoring and Digital Twin Platform**
 
@@ -117,7 +117,7 @@ API docs will be available at `http://127.0.0.1:8000/docs`.
 cd frontend
 
 # 2. Install dependencies
-npm install
+npm ci
 
 # 3. Copy environment configuration
 Copy-Item .env.example .env
@@ -125,7 +125,7 @@ Copy-Item .env.example .env
 # 4. Start the Vite development server
 npm run dev
 ```
-The application will open at `http://localhost:5187`.
+Open [MindTwinn locally](http://localhost:5187/). Use a synthetic account to save a journal entry, inspect Digital Twin trends, or try Companion if an AI provider is configured.
 
 ---
 
@@ -165,7 +165,7 @@ Production startup requires PostgreSQL, HTTPS frontend/CORS origins, a non-defau
 cd backend
 python -m pytest -v
 ```
-All 31 unit, integration, persistence, and security tests will execute.
+Run this suite against isolated test databases. Install `requirements-dev.txt` before running backend tests.
 
 ### Run Frontend Test Suite & Production Build
 ```powershell
@@ -178,12 +178,4 @@ npm run build
 
 ## 7. Containerized Production Deployment
 
-MindTwinn is container-ready with a multi-stage Docker setup and Compose configuration:
-
-```powershell
-# From the project root:
-docker compose -f deployment/docker-compose.yml up --build
-```
-- Frontend: Served via Nginx reverse-proxy on port `8080`.
-- Backend: FastAPI served via Uvicorn on port `8000`.
-- Database: PostgreSQL 16 container with persistent volume.
+Use the [deployment guide](DEPLOYMENT_GUIDE.md) to configure Compose, PostgreSQL, TLS, and SMTP before starting the stack. The guide also covers a live journal walkthrough and a backup and restore drill.

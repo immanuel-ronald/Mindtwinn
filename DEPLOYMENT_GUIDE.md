@@ -66,3 +66,29 @@ pg_restore --exit-on-error --no-owner --no-privileges --dbname="service=mindtwin
 A successful archive listing checks readability. To verify recovery, restore an archive to staging, check the Alembic revision, then test sign-in, record and chat retrieval, and cross-user isolation with staging test accounts. Record the time to restore and keep the restore target private. For managed point-in-time recovery, test the host's separate restore workflow as well.
 
 Monitor PostgreSQL connections, disk usage, backup failures, and API latency. The API checks pooled PostgreSQL connections before reuse so a database restart can recover without reusing a stale connection. Tune pool limits against the host's connection budget before adding API replicas.
+
+## Check the full stack in private staging
+
+For an existing local staging stack, open [the staging frontend](https://localhost:18443/) in a browser that trusts its localhost certificate. Use a staging account with synthetic data. Click **Open journal** on the Overview, save a reflection with a distinctive title, and check that it appears in Journal Archives.
+
+In PowerShell, stream the API logs and look for a journal creation with HTTP status 201.
+
+```powershell
+wsl -d Ubuntu-22.04 -- docker logs --tail 30 -f mindtwinn_private_api_1
+```
+
+In another terminal, open PostgreSQL with read-only transactions and check the latest titles and record IDs.
+
+```powershell
+wsl -d Ubuntu-22.04 -- docker exec -it -e PGOPTIONS=-cdefault_transaction_read_only=on mindtwinn_private_db_1 psql -X -U mindtwin -d mindtwin
+```
+
+```sql
+SELECT created_at, id, title
+FROM journal_entries
+ORDER BY created_at DESC
+LIMIT 8
+\watch 3
+```
+
+The query refreshes every three seconds. Press Ctrl+C to stop the refresh. Staging uses a separate account database, and reset requests for a registered staging address go to the [local Mailpit inbox](http://127.0.0.1:18025/).

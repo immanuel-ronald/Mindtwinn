@@ -139,7 +139,7 @@ export function App() {
     if (new URLSearchParams(window.location.hash.slice(1)).has("reset_token")) {
       api.logout();
       setLoading(false);
-    } else if (localStorage.getItem("access_token")) {
+    } else if (api.getToken()) {
       void refresh();
     } else {
       setLoading(false);
@@ -306,6 +306,7 @@ function Auth({ error, onAuthenticated }: { error: string; onAuthenticated: () =
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [remember, setRemember] = useState(false);
   const [confirmPassword, setConfirmPassword] = useState("");
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -348,7 +349,7 @@ function Auth({ error, onAuthenticated }: { error: string; onAuthenticated: () =
         if (mode === "register") {
           await api.signup(name, email, password);
         }
-        await api.login(email, password);
+        await api.login(email, password, remember);
         await onAuthenticated();
       }
     } catch (err) {
@@ -406,16 +407,22 @@ function Auth({ error, onAuthenticated }: { error: string; onAuthenticated: () =
           <Field label="Full name" value={name} onChange={setName} required />
         )}
         {mode !== "reset-password" && (
-          <Field label="Email" type="email" value={email} onChange={setEmail} required />
+          <Field label="Email" type="email" name="username" autoComplete="username" value={email} onChange={setEmail} required />
         )}
         {(mode === "login" || mode === "register") && (
-          <Field key={mode} label="Password" type="password" value={password} onChange={setPassword} required />
+          <Field key={mode} label="Password" type="password" name="password" autoComplete={mode === "login" ? "current-password" : "new-password"} value={password} onChange={setPassword} required />
         )}
         {mode === "reset-password" && (
           <>
-            <Field label="New password (min 8 chars)" type="password" value={password} onChange={setPassword} required />
-            <Field label="Confirm new password" type="password" value={confirmPassword} onChange={setConfirmPassword} required />
+            <Field label="New password (min 8 chars)" type="password" autoComplete="new-password" value={password} onChange={setPassword} required />
+            <Field label="Confirm new password" type="password" autoComplete="new-password" value={confirmPassword} onChange={setConfirmPassword} required />
           </>
+        )}
+        {mode === "login" && (
+          <label className="remember-session">
+            <input type="checkbox" checked={remember} onChange={event => setRemember(event.target.checked)} />
+            Remember me on this device
+          </label>
         )}
         <button className="primary wide" disabled={submitting}>
           {submitting
@@ -476,6 +483,8 @@ function Field({
   type = "text",
   required = false,
   placeholder,
+  name,
+  autoComplete,
 }: {
   label: string;
   value: string;
@@ -483,6 +492,8 @@ function Field({
   type?: string;
   required?: boolean;
   placeholder?: string;
+  name?: string;
+  autoComplete?: string;
 }) {
   const id = useId();
   const [visible, setVisible] = useState(false);
@@ -494,6 +505,8 @@ function Field({
       <div className={isPassword ? "password-field" : undefined}>
         <input
           id={id}
+          name={name}
+          autoComplete={autoComplete}
           type={isPassword && visible ? "text" : type}
           value={value}
           required={required}

@@ -512,3 +512,4 @@ h1 { color: #271b16; }
 }
 .password-visibility:hover { background: #f3e8dd; color: #38241b; }
 .password-visibility:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+.remember-session { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; font-size: 13px; }

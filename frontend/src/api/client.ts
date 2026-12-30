@@ -31,16 +31,17 @@ import {
 const API_BASE_URL = (import.meta.env.VITE_API_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
 
 class ApiClient {
-  private token: string | null = localStorage.getItem("access_token");
-  private refreshToken: string | null = localStorage.getItem("refresh_token");
+  private storage = sessionStorage.getItem("access_token") ? sessionStorage : localStorage;
+  private token: string | null = this.storage.getItem("access_token");
+  private refreshToken: string | null = this.storage.getItem("refresh_token");
   private isRefreshing = false;
 
   setToken(token: string | null) {
     this.token = token;
     if (token) {
-      localStorage.setItem("access_token", token);
+      this.storage.setItem("access_token", token);
     } else {
-      localStorage.removeItem("access_token");
+      this.storage.removeItem("access_token");
     }
   }
 
@@ -49,15 +50,19 @@ class ApiClient {
     if (refreshToken !== undefined) {
       this.refreshToken = refreshToken;
       if (refreshToken) {
-        localStorage.setItem("refresh_token", refreshToken);
+        this.storage.setItem("refresh_token", refreshToken);
       } else {
-        localStorage.removeItem("refresh_token");
+        this.storage.removeItem("refresh_token");
       }
     }
   }
 
   logout() {
     this.setTokens(null, null);
+    for (const storage of [localStorage, sessionStorage]) {
+      storage.removeItem("access_token");
+      storage.removeItem("refresh_token");
+    }
   }
 
   async signOut(): Promise<void> {
@@ -73,7 +78,7 @@ class ApiClient {
   }
 
   private async tryRefreshToken(): Promise<boolean> {
-    const storedRefresh = localStorage.getItem("refresh_token");
+    const storedRefresh = this.storage.getItem("refresh_token");
     if (!storedRefresh || this.isRefreshing) {
       return false;
     }
@@ -85,11 +90,11 @@ class ApiClient {
         body: JSON.stringify({ refresh_token: storedRefresh }),
       });
       if (!response.ok) {
-        if (localStorage.getItem("refresh_token") === storedRefresh) this.setTokens(null, null);
+        if (this.storage.getItem("refresh_token") === storedRefresh) this.setTokens(null, null);
         return false;
       }
       const data = await response.json();
-      if (localStorage.getItem("refresh_token") !== storedRefresh) return false;
+      if (this.storage.getItem("refresh_token") !== storedRefresh) return false;
       if (data.access_token) {
         this.setTokens(data.access_token, data.refresh_token || storedRefresh);
         return true;
@@ -174,11 +179,13 @@ class ApiClient {
     });
   }
 
-  async login(email: string, password: string): Promise<Token> {
+  async login(email: string, password: string, remember = false): Promise<Token> {
     const res = await this.request<Token>("/auth/login", {
       method: "POST",
       body: JSON.stringify({ email, password }),
     });
+    this.logout();
+    this.storage = remember ? localStorage : sessionStorage;
     this.setTokens(res.access_token, res.refresh_token);
     return res;
   }
